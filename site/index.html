@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CommonCinema</title>
+<style>
+:root{--bg:#09090b;--fg:#f4f4f5;--mut:#a1a1aa;--line:#18181b;--acc:#f59e0b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px}
+header{display:flex;justify-content:space-between;align-items:center;padding:8px 0 40px}
+select{background:#18181b;color:var(--fg);border:1px solid #27272a;border-radius:6px;padding:4px 8px}
+h1{font-size:44px;line-height:1.1;margin:0 0 12px;letter-spacing:-.02em}
+.lead{color:var(--mut);font-size:19px;max-width:560px}
+.cta{display:flex;gap:12px;margin:28px 0 56px;flex-wrap:wrap}
+a.btn{background:var(--acc);color:#09090b;font-weight:600;text-decoration:none;padding:10px 18px;border-radius:6px}
+a.btn.alt{background:transparent;color:var(--fg);border:1px solid #27272a}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:48px}
+.step{border:1px solid var(--line);border-radius:8px;padding:16px}.step b{color:var(--acc)}
+h2{font-size:20px;margin:32px 0 8px}p,li{color:var(--mut)}
+footer{border-top:1px solid var(--line);margin-top:48px;padding:20px 0;color:var(--mut);font-size:14px}
+a{color:var(--acc)}
+</style>
+</head>
+<body><main>
+<header><strong>CommonCinema</strong>
+<select id="lang" aria-label="Language"><option value="en">English</option><option value="it">Italiano</option><option value="es">Español</option></select></header>
+<h1 data-i="title"></h1>
+<p class="lead" data-i="lead"></p>
+<div class="cta"><a class="btn" data-i="cta1" href="docs/agent.html"></a><a class="btn alt" data-i="cta2" href="docs/self-hosting.html"></a></div>
+<div class="steps">
+ <div class="step"><b>1</b><p data-i="s1"></p></div>
+ <div class="step"><b>2</b><p data-i="s2"></p></div>
+ <div class="step"><b>3</b><p data-i="s3"></p></div>
+</div>
+<h2 data-i="ph"></h2><p data-i="pp"></p>
+<footer data-i="foot"></footer>
+</main>
+<script>
+const T={
+en:{title:"Watch alone. Talk together.",lead:"A tiny desktop agent notices what you are watching or listening to, and puts you in a room with everyone else on the same thing. Opt-in, open source, self-hostable.",cta1:"Get the agent",cta2:"Host your own",s1:"Install the agent. Sharing is off until you switch it on.",s2:"Play a movie, an episode or a song as usual.",s3:"Open its room in your browser and chat. Spoilers stay hidden until clicked.",ph:"Privacy first",pp:"Only the title, artist and playback position of what you play are shared, only when you allow it, and you can stop at any moment. No account required.",foot:"Open source. Status: early MVP; Windows support is untested."},
+it:{title:"Guarda da solo. Parla insieme.",lead:"Un piccolo agent desktop capisce cosa stai guardando o ascoltando e ti mette in una stanza con tutti gli altri che hanno lo stesso titolo. Su consenso, open source, ospitabile da te.",cta1:"Scarica l'agent",cta2:"Ospita il tuo",s1:"Installa l'agent. La condivisione resta spenta finché non la attivi.",s2:"Riproduci un film, un episodio o un brano come al solito.",s3:"Apri la sua stanza nel browser e chatta. Gli spoiler restano nascosti finché non li clicchi.",ph:"Prima la privacy",pp:"Si condividono solo titolo, artista e posizione di ciò che riproduci, solo se lo permetti, e puoi smettere in qualsiasi momento. Nessun account richiesto.",foot:"Open source. Stato: MVP iniziale; il supporto Windows non è testato."},
+es:{title:"Mira solo. Habla en compañía.",lead:"Un pequeño agente de escritorio detecta lo que ves o escuchas y te pone en una sala con todos los que están con lo mismo. Opt-in, código abierto, autoalojable.",cta1:"Obtener el agente",cta2:"Aloja el tuyo",s1:"Instala el agente. Compartir está apagado hasta que lo actives.",s2:"Reproduce una película, un episodio o una canción como siempre.",s3:"Abre su sala en el navegador y charla. Los spoilers siguen ocultos hasta que los pulses.",ph:"La privacidad primero",pp:"Solo se comparten el título, el artista y la posición de lo que reproduces, solo si lo permites, y puedes parar cuando quieras. No hace falta cuenta.",foot:"Código abierto. Estado: MVP inicial; la compatibilidad con Windows no está probada."}};
+const sel=document.getElementById("lang");
+function set(l){document.documentElement.lang=l;localStorage.setItem("cc.lang",l);sel.value=l;document.querySelectorAll("[data-i]").forEach(e=>e.textContent=T[l][e.dataset.i]);}
+const g=(navigator.language||"en").slice(0,2);set(localStorage.getItem("cc.lang")||(T[g]?g:"en"));
+sel.onchange=()=>set(sel.value);
+</script></body></html>
