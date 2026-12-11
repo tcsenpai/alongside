@@ -42,10 +42,40 @@ def test_macos_parse_rejects(bad):
     assert macos.parse_adapter_line(bad) is None
 
 
-def test_macos_requires_adapter_paths(monkeypatch):
+def diff_line(payload, diff=True):
+    return json.dumps({"type": "data", "diff": diff, "payload": payload})
+
+
+def test_macos_stream_merges_partial_updates():
+    st = macos.StreamState()
+    first = st.feed(diff_line({"title": "A", "bundleIdentifier": "b", "playing": True, "elapsedTime": 10.0,
+                               "playbackRate": 1, "timestamp": "2026-01-01T00:00:00Z"}, diff=False))
+    assert first.title == "A" and first.state == "playing"
+    paused = st.feed(diff_line({"playing": False}))                 # partial: only state changed
+    assert paused.title == "A" and paused.state == "paused" and paused.source_app == "b"
+    renamed = st.feed(diff_line({"title": "B", "artist": "X"}))
+    assert (renamed.title, renamed.artist) == ("B", "X")
+    cleared = st.feed(diff_line({"artist": None}))                  # null removes the key
+    assert cleared.artist is None and cleared.title == "B"
+    full = st.feed(diff_line({"title": "C", "bundleIdentifier": "z", "playing": True}, diff=False))
+    assert (full.title, full.source_app) == ("C", "z")              # full payload replaces everything
+
+
+def test_macos_position_advances_with_rate():
+    from datetime import datetime, timezone
+    p = {"title": "t", "bundleIdentifier": "b", "elapsedTime": 100.0, "playbackRate": 1, "timestamp": "2026-01-01T00:00:00Z"}
+    now = datetime(2026, 1, 1, 0, 0, 30, tzinfo=timezone.utc)
+    assert macos.to_event(p, now).position_sec == 130.0
+    assert macos.to_event({**p, "playbackRate": 0}, now).position_sec == 100.0   # paused: frozen
+    assert macos.to_event({**p, "timestamp": "garbage"}, now).position_sec == 100.0
+    assert macos.to_event({k: v for k, v in p.items() if k != "elapsedTime"}, now).position_sec is None
+
+
+def test_macos_requires_adapter_paths(monkeypatch, tmp_path):
     monkeypatch.delenv("CC_MR_ADAPTER_SCRIPT", raising=False)
     monkeypatch.delenv("CC_MR_ADAPTER_FRAMEWORK", raising=False)
-    with pytest.raises(RuntimeError):
+    monkeypatch.setattr(macos, "ADAPTER_DIR", tmp_path / "missing")
+    with pytest.raises(RuntimeError, match="build-mediaremote-adapter"):
         macos.MacOSSource()
 
 
