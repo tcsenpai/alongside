@@ -1,0 +1,12 @@
+**/node_modules
+**/.venv
+**/dist
+**/__pycache__
+**/.pytest_cache
+.git
+.env
+.claude
+.mycelium
+agent
+**/spikes
+**/data
