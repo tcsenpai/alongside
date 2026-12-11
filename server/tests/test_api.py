@@ -1,5 +1,6 @@
 import pytest
 from starlette.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from commoncinema_server import app as appmod
 from commoncinema_server.app import create_app
@@ -74,7 +75,8 @@ def test_unknown_room_404(client):
 def test_chat_roundtrip_persisted_with_position(client):
     h1, t1 = login(client, "a"); h2, t2 = login(client, "b")
     key = client.post("/api/nowplaying", json=EV, headers=h1).json()["room"]["key"]
-    with client.websocket_connect(f"/ws/rooms/{key}?token={t1}") as w1, client.websocket_connect(f"/ws/rooms/{key}?token={t2}") as w2:
+    with client.websocket_connect(f"/ws/rooms/{key}") as w1, client.websocket_connect(f"/ws/rooms/{key}") as w2:
+        w1.send_json({"token": t1}); w2.send_json({"token": t2})
         w1.send_json({"text": "wow", "spoiler": True})
         m1, m2 = w1.receive_json(), w2.receive_json()
     assert m1 == m2 and m1["type"] == "message" and m1["user"] == "a" and m1["spoiler"] is True
@@ -86,16 +88,30 @@ def test_chat_roundtrip_persisted_with_position(client):
 def test_ws_rejects_bad_token_and_unknown_room(client):
     h, t = login(client)
     key = client.post("/api/nowplaying", json=EV, headers=h).json()["room"]["key"]
-    for url in (f"/ws/rooms/{key}?token=bad", f"/ws/rooms/raw:x:y?token={t}", f"/ws/rooms/{key}"):
-        with pytest.raises(Exception):
-            with client.websocket_connect(url):
-                pass
+    for url, first in ((f"/ws/rooms/{key}", {"token": "bad"}), (f"/ws/rooms/raw:x:y", {"token": t}), (f"/ws/rooms/{key}", {"nope": 1}),
+                       (f"/ws/rooms/{key}", {"token": 123}), (f"/ws/rooms/{key}", [1])):
+        with client.websocket_connect(url) as w:
+            w.send_json(first)
+            with pytest.raises(WebSocketDisconnect) as e:
+                w.receive_json()
+            assert e.value.code == 4401
+
+
+def test_ws_without_auth_message_is_dropped_after_timeout(client, monkeypatch):
+    monkeypatch.setattr(appmod, "AUTH_TIMEOUT", 0.2)
+    h, _ = login(client)
+    key = client.post("/api/nowplaying", json=EV, headers=h).json()["room"]["key"]
+    with client.websocket_connect(f"/ws/rooms/{key}") as w:
+        with pytest.raises(WebSocketDisconnect) as e:
+            w.receive_json()
+        assert e.value.code == 4401
 
 
 def test_ws_text_and_rate_limit_boundaries(client):
     h, t = login(client)
     key = client.post("/api/nowplaying", json=EV, headers=h).json()["room"]["key"]
-    with client.websocket_connect(f"/ws/rooms/{key}?token={t}") as w:
+    with client.websocket_connect(f"/ws/rooms/{key}") as w:
+        w.send_json({"token": t})
         w.send_json({"text": "   "}); assert w.receive_json()["code"] == "invalid_text"
         w.send_json({"text": "x" * (appmod.MAX_TEXT + 1)}); assert w.receive_json()["code"] == "invalid_text"
         w.send_json({"text": "x" * appmod.MAX_TEXT}); assert w.receive_json()["type"] == "message"   # exact max ok

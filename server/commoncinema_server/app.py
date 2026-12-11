@@ -1,4 +1,5 @@
 """HTTP + WebSocket API. In-memory presence and fan-out (single process by design)."""
+import asyncio
 import os
 import time
 from collections import defaultdict, deque
@@ -15,6 +16,7 @@ from .matching import Matcher
 PRESENCE_TTL = 90.0          # seconds without an event before a user leaves the "live" list
 RATE_MAX, RATE_WINDOW = 5, 10.0   # messages per user per window
 MAX_TEXT = 500
+AUTH_TIMEOUT = 5.0     # seconds to send the auth message after connecting
 
 
 class NowPlaying(BaseModel):
@@ -107,12 +109,19 @@ def create_app(db: DB | None = None, clock=time.monotonic, matcher: Matcher | No
                 "messages": store.last_messages(key)}
 
     @app.websocket("/ws/rooms/{key}")
-    async def ws_room(ws: WebSocket, key: str, token: str = ""):
-        row = store.user_by_token(token) if token else None
+    async def ws_room(ws: WebSocket, key: str):
+        # The token travels in the first message, never in the URL (URLs end up in proxy logs).
+        await ws.accept()
+        try:
+            first = await asyncio.wait_for(ws.receive_json(), AUTH_TIMEOUT)
+        except (asyncio.TimeoutError, WebSocketDisconnect, ValueError):
+            await ws.close(code=4401)
+            return
+        token = first.get("token", "") if isinstance(first, dict) else ""
+        row = store.user_by_token(token) if isinstance(token, str) and token else None
         if not row or not store.room(key):
             await ws.close(code=4401)
             return
-        await ws.accept()
         sockets[key][ws] = row["id"]
         try:
             while True:

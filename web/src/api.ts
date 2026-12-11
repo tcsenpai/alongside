@@ -18,5 +18,9 @@ export async function fetchRoom(key: string): Promise<RoomDetail | null> {
   const r = await fetch(`/api/rooms/${encodeURIComponent(key)}`);
   return r.ok ? r.json() : null;
 }
-export const roomSocket = (key: string, token: string) =>
-  new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/rooms/${encodeURIComponent(key)}?token=${encodeURIComponent(token)}`);
+/** Opens the room socket and authenticates with the first message (the token never goes in the URL). */
+export function roomSocket(key: string, token: string): WebSocket {
+  const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/rooms/${encodeURIComponent(key)}`);
+  s.addEventListener("open", () => s.send(JSON.stringify({ token })));
+  return s;
+}

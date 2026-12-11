@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Message, RoomDetail, Session, fetchRoom, roomSocket } from "./api";
+import { Message, RoomDetail, Session, fetchRoom, roomSocket, saveSession } from "./api";
 import { parseSpoilers } from "./spoiler";
 
 const clock = (s: number) => { const m = Math.floor(s / 60); return `${Math.floor(m / 60) ? Math.floor(m / 60) + ":" : ""}${String(m % 60).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`; };
@@ -35,7 +35,11 @@ export default function RoomView({ roomKey, session, onBack }: { roomKey: string
         if (d.type === "message") setMsgs((m) => (m.some((x) => x.id === d.id) ? m : [...m, d]));
         else if (d.type === "error") { setErr(t(`errors.${d.code}`)); setTimeout(() => setErr(null), 2500); }
       };
-      s.onclose = () => { if (closed) return; setOnline(false); timer = window.setTimeout(connect, Math.min(1000 * 2 ** retry++, 10000)); };
+      s.onclose = (e) => {
+        if (closed) return;
+        if (e.code === 4401) { saveSession(null); location.assign("/"); return; }   // session unknown to this server: pick a nickname again
+        setOnline(false); timer = window.setTimeout(connect, Math.min(1000 * 2 ** retry++, 10000));
+      };
     };
     connect();
     return () => { closed = true; clearTimeout(timer); ws.current?.close(); };
