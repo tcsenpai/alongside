@@ -40,7 +40,8 @@
     "limit": "quedan {{left}}",
     "nowPlaying": "Reproduciendo: {{title}}",
     "join": "Ir a la sala",
-    "dismiss": "Cerrar"
+    "dismiss": "Cerrar",
+    "youtube": "Buscar en YouTube"
   },
   "errors": {
     "rate_limited": "Más despacio, por favor.",

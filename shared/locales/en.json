@@ -40,7 +40,8 @@
     "limit": "{{left}} left",
     "nowPlaying": "Now playing: {{title}}",
     "join": "Join the room",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "youtube": "Find on YouTube"
   },
   "errors": {
     "rate_limited": "Slow down a little.",

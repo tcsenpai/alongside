@@ -40,7 +40,8 @@
     "limit": "{{left}} rimasti",
     "nowPlaying": "In riproduzione: {{title}}",
     "join": "Vai alla stanza",
-    "dismiss": "Chiudi"
+    "dismiss": "Chiudi",
+    "youtube": "Cerca su YouTube"
   },
   "errors": {
     "rate_limited": "Vai un po' più piano.",

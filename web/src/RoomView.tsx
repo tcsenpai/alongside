@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Message, RoomDetail, Session, fetchRoom, roomSocket, saveSession } from "./api";
 import { KindIcon } from "./Brand";
 import { parseSpoilers } from "./spoiler";
+import { youtubeUrl } from "./youtube";
 
 const MAX = 500;
 const GROUP_MS = 2 * 60 * 1000;   // messages from the same person within 2 min share one header
@@ -64,7 +65,7 @@ export default function RoomView({ roomKey, session, onBack }: { roomKey: string
     <div className="m-auto text-center space-y-3 px-6"><p className="text-ink-200">{t("room.notFound")}</p>
       <button onClick={onBack} className="text-brand hover:underline cursor-pointer">{t("room.back")}</button></div>
   );
-  const left = MAX - text.length;
+  const left = MAX - text.length; const yt = youtubeUrl(room);
   return (
     <>
       <header className="h-14 shrink-0 flex items-center gap-3 px-4 border-b border-ink-800">
@@ -75,6 +76,13 @@ export default function RoomView({ roomKey, session, onBack }: { roomKey: string
         <div className="min-w-0 flex-1"><h1 className="truncate font-medium leading-tight">{room.title}</h1>
           <p className="text-xs text-ink-400">{t(`kind.${room.kind}`)} · {t("room.here", { count: room.watching })}</p></div>
         {!online && <span role="status" className="text-xs text-brand shrink-0">{t("room.offline")}</span>}
+        {yt && (
+          <a href={yt} target="_blank" rel="noopener noreferrer" title={t("room.youtube")} aria-label={t("room.youtube")}
+            className="shrink-0 inline-flex items-center gap-2 min-h-9 rounded-lg border border-ink-700 px-3 text-sm text-ink-200 hover:border-brand hover:text-ink-100 transition-colors">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3.5" /><path d="M10.5 9.5v5l4-2.5z" /></svg>
+            <span className="hidden sm:inline">{t("room.youtube")}</span>
+          </a>
+        )}
       </header>
       <div className="relative flex-1 min-h-0">
         <div ref={list} role="log" aria-live="polite" aria-label={room.title}
