@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.herdr_sessions/
+.venv/
+__pycache__/
+node_modules/
+dist/
+*.pyc
+*.sqlite
+*.db
+.DS_Store
+AGENTS.md
+.claude/
+.mycelium/
