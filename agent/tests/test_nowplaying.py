@@ -228,3 +228,17 @@ def test_linux_next_event_paused_cannot_overwrite_playing_and_exit_emits_stop():
     stop = linux.next_event(players, second)
     assert stop.state == "stopped" and stop.title is None and stop.source_app == "spotify"
     assert linux.next_event(players, stop) is None
+
+
+def test_tray_notify_always_passes_a_title_and_never_raises():
+    from alongside_agent import tray
+
+    class Icon:                                   # mimics pystray's macOS backend: title is mandatory
+        def notify(self, message, title=None):
+            title.replace("a", "b")
+    tray.notify(Icon(), "hello")                  # must not raise
+    seen = []
+    class Spy:
+        def notify(self, message, title=None): seen.append((message, title))
+    tray.notify(Spy(), "hello")
+    assert seen == [("hello", "Alongside")]

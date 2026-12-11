@@ -5,7 +5,6 @@ import threading
 import webbrowser
 from types import SimpleNamespace
 
-import pystray
 from PIL import Image, ImageDraw
 
 from . import i18n
@@ -30,24 +29,33 @@ def startup_notice(cfg: Config, s: dict) -> str | None:
     return s["on"] if cfg.sharing else None
 
 
+def notify(icon, msg: str) -> None:
+    """pystray's macOS backend crashes without a title, and a failed notification must never kill the tray."""
+    try:
+        icon.notify(msg, "Alongside")
+    except Exception:
+        log.exception("notification failed")
+
+
 def main() -> None:
+    import pystray   # lazy: on headless Linux this import opens an X display and fails, which must not break importing this module (tests, CI)
     logging.basicConfig(level=logging.INFO)
     cfg, s = Config.load(), i18n.load()
     loop = asyncio.new_event_loop()
     wake, stop, done = asyncio.Event(), asyncio.Event(), threading.Event()
     h = SimpleNamespace(quitting=False)
 
-    def toggle(icon: pystray.Icon, _item) -> None:
+    def toggle(icon, _item) -> None:
         cfg.sharing = not cfg.sharing
         if cfg.sharing and not cfg.consented:      # the explicit act of switching it on is the consent
             cfg.consented = True
-            icon.notify(i18n.t(s, "consent", server=cfg.server_url))
+            notify(icon, i18n.t(s, "consent", server=cfg.server_url))
         cfg.save()
         icon.icon = icon_image(cfg.sharing)
         icon.title = s["on"] if cfg.sharing else s["off"]
         loop.call_soon_threadsafe(wake.set)
 
-    def runner(icon: pystray.Icon) -> None:
+    def runner(icon) -> None:
         asyncio.set_event_loop(loop)
         try:
             loop.run_until_complete(run(detect(), cfg, wake=wake, stop=stop))
@@ -60,7 +68,7 @@ def main() -> None:
             cfg.save()
             icon.icon, icon.title = icon_image(False), s["off"]
 
-    def quit_(icon: pystray.Icon, _item) -> None:
+    def quit_(icon, _item) -> None:
         h.quitting = True
         if not request_stop(loop, stop, done):   # leave + child cleanup BEFORE the loop dies
             log.warning("sender did not stop within 3s")
@@ -73,11 +81,11 @@ def main() -> None:
     )
     icon = pystray.Icon("alongside", icon_image(cfg.sharing), s["on"] if cfg.sharing else s["off"], menu)
 
-    def setup(icon: pystray.Icon) -> None:
+    def setup(icon) -> None:
         icon.visible = True
-        if msg := startup_notice(cfg, s):
-            icon.notify(msg)
         threading.Thread(target=runner, args=(icon,), daemon=True, name="sender").start()
+        if msg := startup_notice(cfg, s):
+            notify(icon, msg)
 
     icon.run(setup=setup)       # blocks until Quit
     request_stop(loop, stop, done)    # icon.stop() from anywhere else (signal, setup error) still leaves cleanly
