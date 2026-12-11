@@ -44,6 +44,7 @@ export default function RoomView({ roomKey, session, onBack }: { roomKey: string
       };
       s.onclose = (e) => {
         if (closed) return;
+        if (e.code === 4404) { setRoom(null); return; }   // the room closed (10 min empty): show "closed", keep the session
         if (e.code === 4401) { saveSession(null); location.assign("/"); return; }   // session unknown to this server: pick a nickname again
         setOnline(false); timer = window.setTimeout(connect, Math.min(1000 * 2 ** retry++, 10000));
       };

@@ -9,4 +9,4 @@
 - An instance operator can read chat messages. Pick an instance you trust, or run your own.
 - Live rooms and room history (the last 50 messages, with nicknames) are visible to anyone who has a nickname on that instance: reads require a session token, but getting one only takes a nickname, so treat them as semi-public.
 - When a title cannot be matched to a known film, show or song, the room is named with the raw text the player reported, and that text is shown to everyone who can see the room.
-- Rooms that stay empty and unused are deleted after 7 days; cached title lookups after 30 days. Chat history is kept.
+- A room closes 10 minutes after the last person leaves it (nobody sharing it with an agent and nobody with its chat open). Closing deletes the room and all its messages. Cached title lookups are deleted after 30 days.

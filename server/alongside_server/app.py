@@ -25,6 +25,8 @@ MAX_BODY = 8 * 1024
 MAX_SOCKETS_PER_USER = 3
 SEND_TIMEOUT = 2.0     # a peer that cannot take a message in this long is dropped
 PRUNE_EVERY = 3600.0
+ROOM_TTL = 600.0       # a room nobody is in (no agent presence, no open chat tab) is deleted with its messages after this
+SWEEP_EVERY = 10.0
 
 
 class NowPlaying(BaseModel):
@@ -64,6 +66,8 @@ def create_app(db: DB | None = None, clock=time.monotonic, matcher: Matcher | No
     latest: dict[int, int] = defaultdict(int)            # user_id -> id of the newest nowplaying request
     trust_proxy = os.environ.get("CC_TRUST_PROXY") == "1"
     last_prune = [0.0]
+    occupied_at: dict[str, float] = {}                   # room -> last time somebody was in it
+    last_sweep: list[float | None] = [None]
 
     def prune():
         wall = time.time()
@@ -90,7 +94,24 @@ def create_app(db: DB | None = None, clock=time.monotonic, matcher: Matcher | No
             return fwd.split(",")[0].strip()
         return request.client.host if request.client else ""
 
+    def touch(key: str) -> None:
+        occupied_at[key] = clock()
+
+    def close_idle_rooms() -> None:
+        now = clock()
+        if last_sweep[0] is not None and now - last_sweep[0] < SWEEP_EVERY:
+            return
+        last_sweep[0] = now
+        for key in store.room_keys():
+            if live_in(key) > 0 or sockets.get(key):
+                occupied_at[key] = now
+            elif now - occupied_at.setdefault(key, now) >= ROOM_TTL:   # first seen empty (e.g. after a restart) starts the timer
+                store.delete_room(key)
+                occupied_at.pop(key, None)
+                sockets.pop(key, None)
+
     def user_of(authorization: str | None = Header(default=None)):
+        close_idle_rooms()
         token = authorization.removeprefix("Bearer ").strip() if authorization else ""
         row = store.user_by_token(token) if token else None
         if not row:
@@ -139,12 +160,15 @@ def create_app(db: DB | None = None, clock=time.monotonic, matcher: Matcher | No
         latest[uid] += 1
         me = latest[uid]
         if ev.state == "stopped":
-            presence.pop(uid, None)
+            if old := presence.pop(uid, None):
+                touch(old["room"])
             return {"room": None}
         r = await matcher.resolve(ev.title, ev.artist, ev.kind)
         if latest[uid] != me:                            # a newer event (e.g. stopped) landed while we resolved
             return {"room": None, "ignored": True}
         store.ensure_room(r.key, r.title, r.kind)
+        if (old := presence.get(uid)) and old["room"] != r.key:
+            touch(old["room"])
         presence[user["id"]] = {"room": r.key, "state": ev.state, "position": ev.position_sec, "seen": clock()}
         return {"room": {"key": r.key, "title": r.title, "kind": r.kind}}
 
@@ -191,8 +215,11 @@ def create_app(db: DB | None = None, clock=time.monotonic, matcher: Matcher | No
             return
         token = first.get("token", "") if isinstance(first, dict) else ""
         row = store.user_by_token(token) if isinstance(token, str) and token else None
-        if not row or not store.room(key):
+        if not row:
             await ws.close(code=4401)
+            return
+        if not store.room(key):
+            await ws.close(code=4404)      # closed or never existed: not an auth problem, so the web client must not drop its session
             return
         if sum(1 for room in sockets.values() for u in room.values() if u == row["id"]) >= MAX_SOCKETS_PER_USER:
             await ws.close(code=4429)
@@ -229,6 +256,7 @@ def create_app(db: DB | None = None, clock=time.monotonic, matcher: Matcher | No
             pass
         finally:
             sockets[key].pop(ws, None)
+            touch(key)
 
     dist = Path(os.environ.get("CC_WEB_DIST", "")).resolve() if os.environ.get("CC_WEB_DIST") else None
     if dist and (dist / "index.html").is_file():

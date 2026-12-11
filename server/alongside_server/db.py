@@ -81,6 +81,16 @@ class DB:
             self._c.execute("INSERT OR REPLACE INTO match_cache(cache_key, value, ts) VALUES (?,?,?)", (key, value, ts or time.time()))
             self._c.commit()
 
+    def room_keys(self) -> list[str]:
+        with self._lock:
+            return [r["key"] for r in self._c.execute("SELECT key FROM rooms")]
+
+    def delete_room(self, key: str) -> None:
+        with self._lock:
+            self._c.execute("DELETE FROM messages WHERE room_key=?", (key,))
+            self._c.execute("DELETE FROM rooms WHERE key=?", (key,))
+            self._c.commit()
+
     def prune(self, now: float, keep_rooms: set[str] = frozenset()) -> None:
         """Drop stale cache rows and abandoned empty rooms (never ones with messages or live presence)."""
         with self._lock:

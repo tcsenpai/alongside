@@ -30,7 +30,7 @@
     "spoiler": "Spoiler",
     "spoilerReveal": "Spoiler: toca para ver",
     "back": "Atrás",
-    "notFound": "Esta sala no existe (todavía).",
+    "notFound": "Esta sala está cerrada. Las salas se cierran 10 minutos después de que salga la última persona.",
     "offline": "Reconectando…",
     "jump": "Mensajes nuevos",
     "spoilerOn": "El próximo mensaje se ocultará",

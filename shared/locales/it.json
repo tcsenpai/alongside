@@ -30,7 +30,7 @@
     "spoiler": "Spoiler",
     "spoilerReveal": "Spoiler: tocca per mostrare",
     "back": "Indietro",
-    "notFound": "Questa stanza non esiste (ancora).",
+    "notFound": "Questa stanza è chiusa. Le stanze si chiudono 10 minuti dopo che l'ultima persona esce.",
     "offline": "Riconnessione…",
     "jump": "Nuovi messaggi",
     "spoilerOn": "Il prossimo messaggio sarà nascosto",

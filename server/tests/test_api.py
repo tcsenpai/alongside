@@ -109,7 +109,7 @@ def test_chat_roundtrip_persisted_with_position(client):
 def test_ws_rejects_bad_token_and_unknown_room(client):
     h, t = login(client)
     key = client.post("/api/nowplaying", json=EV, headers=h).json()["room"]["key"]
-    for url, first in ((f"/ws/rooms/{key}", {"token": "bad"}), (f"/ws/rooms/raw:x:y", {"token": t}), (f"/ws/rooms/{key}", {"nope": 1}),
+    for url, first in ((f"/ws/rooms/{key}", {"token": "bad"}), (f"/ws/rooms/{key}", {"nope": 1}),
                        (f"/ws/rooms/{key}", {"token": 123}), (f"/ws/rooms/{key}", [1])):
         with client.websocket_connect(url) as w:
             w.send_json(first)
@@ -298,3 +298,46 @@ def test_me_now_follows_the_agent_presence(client):
     assert b != a and client.get("/api/me/now", headers=h).json()["room"]["key"] == b      # track change moves it
     client.post("/api/nowplaying", json={**EV, "state": "stopped"}, headers=h)
     assert client.get("/api/me/now", headers=h).json() == {"room": None}
+
+
+def test_room_closes_ten_minutes_after_the_last_person_leaves(client, clock):
+    h, t = login(client)
+    key = client.post("/api/nowplaying", json=EV, headers=h).json()["room"]["key"]
+    with client.websocket_connect(f"/ws/rooms/{key}") as w:
+        w.send_json({"token": t}); assert w.receive_json()["type"] == "ready"
+        w.send_json({"text": "hello"}); w.receive_json()
+        client.post("/api/nowplaying", json={**EV, "state": "stopped"}, headers=h)    # agent leaves, the chat tab stays open
+        clock.t += appmod.ROOM_TTL * 3
+        assert client.get(f"/api/rooms/{key}", headers=h).status_code == 200          # an open chat tab keeps the room alive
+    clock.t += appmod.ROOM_TTL - 0.1                                                  # tab closed just now, almost 10 minutes
+    assert client.get(f"/api/rooms/{key}", headers=h).status_code == 200
+    clock.t += 11                                                                     # sweep interval passes, past the boundary
+    assert client.get(f"/api/rooms/{key}", headers=h).status_code == 404
+    again = client.post("/api/nowplaying", json=EV, headers=h).json()["room"]["key"]  # same title later: a fresh empty room
+    assert again == key and client.get(f"/api/rooms/{key}", headers=h).json()["messages"] == []
+
+
+def test_room_with_a_live_agent_never_closes_and_track_change_starts_the_old_rooms_timer(client, clock):
+    h, _ = login(client)
+    a = client.post("/api/nowplaying", json=EV, headers=h).json()["room"]["key"]
+    for _ in range(3):                                   # heartbeats keep presence fresh across many TTLs
+        clock.t += appmod.ROOM_TTL
+        client.post("/api/nowplaying", json=EV, headers=h)
+    assert client.get(f"/api/rooms/{a}", headers=h).status_code == 200
+    b = client.post("/api/nowplaying", json={**EV, "title": "Dune: Part Two"}, headers=h).json()["room"]["key"]
+    clock.t += appmod.ROOM_TTL - 15                      # old room empty since the change, not yet 10 minutes
+    client.post("/api/nowplaying", json={**EV, "title": "Dune: Part Two"}, headers=h)
+    assert client.get(f"/api/rooms/{a}", headers=h).status_code == 200
+    clock.t += 30
+    client.post("/api/nowplaying", json={**EV, "title": "Dune: Part Two"}, headers=h)
+    assert client.get(f"/api/rooms/{a}", headers=h).status_code == 404
+    assert client.get(f"/api/rooms/{b}", headers=h).status_code == 200
+
+
+def test_unknown_room_socket_closes_4404_not_4401(client):
+    h, t = login(client)
+    with client.websocket_connect("/ws/rooms/raw:x:y") as w:
+        w.send_json({"token": t})
+        with pytest.raises(WebSocketDisconnect) as e:
+            w.receive_json()
+        assert e.value.code == 4404

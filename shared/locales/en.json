@@ -30,7 +30,7 @@
     "spoiler": "Spoiler",
     "spoilerReveal": "Spoiler: tap to reveal",
     "back": "Back",
-    "notFound": "This room does not exist (yet).",
+    "notFound": "This room is closed. Rooms close 10 minutes after the last person leaves.",
     "offline": "Reconnecting…",
     "jump": "New messages",
     "spoilerOn": "Next message will be hidden",
