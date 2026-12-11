@@ -1,0 +1,9 @@
+{
+  "app": { "name": "CommonCinema", "tagline": "Mira solo. Habla en compañía." },
+  "nickname": { "title": "Elige un apodo", "hint": "No hace falta cuenta. Solo un nombre que verán los demás.", "placeholder": "Tu apodo", "join": "Entrar", "change": "Cambiar" },
+  "lobby": { "title": "Ahora mismo", "empty": "Nadie está compartiendo ahora.", "emptyHint": "Instala el agente de escritorio y reproduce algo: tu sala aparece aquí sola.", "watching_one": "{{count}} persona aquí", "watching_other": "{{count}} personas aquí", "search": "Buscar una sala" },
+  "room": { "empty": "Aún no hay mensajes. Di algo.", "placeholder": "Escribe un mensaje", "send": "Enviar", "spoiler": "Spoiler", "spoilerReveal": "Spoiler: toca para ver", "back": "Atrás", "notFound": "Esta sala no existe (todavía).", "offline": "Reconectando…" },
+  "errors": { "rate_limited": "Más despacio, por favor.", "invalid_text": "Los mensajes deben tener de 1 a 500 caracteres." },
+  "kind": { "video": "Vídeo", "music": "Música", "podcast": "Pódcast", "unknown": "Otro" },
+  "language": { "label": "Idioma" }
+}

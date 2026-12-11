@@ -102,3 +102,14 @@ def test_ws_text_and_rate_limit_boundaries(client):
         for _ in range(appmod.RATE_MAX - 1):
             w.send_json({"text": "hi"}); assert w.receive_json()["type"] == "message"
         w.send_json({"text": "one too many"}); assert w.receive_json()["code"] == "rate_limited"
+
+
+def test_spa_serving_blocks_path_traversal_and_falls_back_to_index(tmp_path, monkeypatch):
+    (tmp_path / "dist").mkdir(); (tmp_path / "dist" / "index.html").write_text("<html>app</html>")
+    (tmp_path / "dist" / "a.js").write_text("js"); (tmp_path / "secret.txt").write_text("nope")
+    monkeypatch.setenv("CC_WEB_DIST", str(tmp_path / "dist"))
+    c = TestClient(create_app(DB(":memory:")))
+    assert c.get("/a.js").text == "js"
+    assert c.get("/r/raw:video:abc").text == "<html>app</html>"          # client route -> index
+    assert "nope" not in c.get("/..%2fsecret.txt").text and "nope" not in c.get("/../secret.txt").text
+    assert c.get("/api/rooms/nope").status_code == 404                    # api routes unaffected

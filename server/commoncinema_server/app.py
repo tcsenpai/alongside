@@ -2,8 +2,10 @@
 import os
 import time
 from collections import defaultdict, deque
+from pathlib import Path
 from typing import Literal
 
+from fastapi.responses import FileResponse
 from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
@@ -134,5 +136,12 @@ def create_app(db: DB | None = None, clock=time.monotonic, matcher: Matcher | No
             pass
         finally:
             sockets[key].pop(ws, None)
+
+    dist = Path(os.environ.get("CC_WEB_DIST", "")).resolve() if os.environ.get("CC_WEB_DIST") else None
+    if dist and (dist / "index.html").is_file():
+        @app.get("/{path:path}", include_in_schema=False)
+        def spa(path: str):   # static files from the web build, index.html for client-side routes
+            f = (dist / path).resolve()
+            return FileResponse(f if path and f.is_file() and dist in f.parents else dist / "index.html")
 
     return app

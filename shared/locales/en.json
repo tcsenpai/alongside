@@ -1,0 +1,9 @@
+{
+  "app": { "name": "CommonCinema", "tagline": "Watch alone. Talk together." },
+  "nickname": { "title": "Pick a nickname", "hint": "No account needed. Just a name others will see.", "placeholder": "Your nickname", "join": "Enter", "change": "Change" },
+  "lobby": { "title": "Happening now", "empty": "Nobody is sharing right now.", "emptyHint": "Install the desktop agent and start something: your room appears here by itself.", "watching_one": "{{count}} person here", "watching_other": "{{count}} people here", "search": "Find a room" },
+  "room": { "empty": "No messages yet. Say something about it.", "placeholder": "Write a message", "send": "Send", "spoiler": "Spoiler", "spoilerReveal": "Spoiler: tap to reveal", "back": "Back", "notFound": "This room does not exist (yet).", "offline": "Reconnecting…" },
+  "errors": { "rate_limited": "Slow down a little.", "invalid_text": "Messages must be 1 to 500 characters." },
+  "kind": { "video": "Video", "music": "Music", "podcast": "Podcast", "unknown": "Other" },
+  "language": { "label": "Language" }
+}
