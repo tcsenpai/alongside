@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, nickname TEXT NOT NULL
 CREATE TABLE IF NOT EXISTS rooms (key TEXT PRIMARY KEY, title TEXT NOT NULL, kind TEXT NOT NULL, created REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, room_key TEXT NOT NULL, user_id INTEGER NOT NULL, nickname TEXT NOT NULL,
   text TEXT NOT NULL, spoiler INTEGER NOT NULL DEFAULT 0, position_sec REAL, ts REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS match_cache (cache_key TEXT PRIMARY KEY, value TEXT NOT NULL, ts REAL NOT NULL);
 CREATE INDEX IF NOT EXISTS msg_room ON messages(room_key, id);
 """
 
@@ -65,3 +66,13 @@ class DB:
                                    (room_key, limit)).fetchall()
         return [{"id": r["id"], "user": r["nickname"], "text": r["text"], "spoiler": bool(r["spoiler"]),
                  "positionSec": r["position_sec"], "ts": r["ts"]} for r in reversed(rows)]
+
+    def cache_get(self, key: str) -> str | None:
+        with self._lock:
+            r = self._c.execute("SELECT value FROM match_cache WHERE cache_key=?", (key,)).fetchone()
+        return r["value"] if r else None
+
+    def cache_set(self, key: str, value: str) -> None:
+        with self._lock:
+            self._c.execute("INSERT OR REPLACE INTO match_cache(cache_key, value, ts) VALUES (?,?,?)", (key, value, time.time()))
+            self._c.commit()

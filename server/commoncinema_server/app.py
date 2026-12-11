@@ -1,4 +1,5 @@
 """HTTP + WebSocket API. In-memory presence and fan-out (single process by design)."""
+import os
 import time
 from collections import defaultdict, deque
 from typing import Literal
@@ -7,7 +8,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocke
 from pydantic import BaseModel, Field
 
 from .db import DB
-from .matching import resolve
+from .matching import Matcher
 
 PRESENCE_TTL = 90.0          # seconds without an event before a user leaves the "live" list
 RATE_MAX, RATE_WINDOW = 5, 10.0   # messages per user per window
@@ -36,9 +37,11 @@ def clean_nickname(n: str) -> str:
     return n
 
 
-def create_app(db: DB | None = None, clock=time.monotonic) -> FastAPI:
+def create_app(db: DB | None = None, clock=time.monotonic, matcher: Matcher | None = None) -> FastAPI:
     app = FastAPI(title="CommonCinema")
     store = db or DB()
+    matcher = matcher or Matcher(store, os.environ.get("TMDB_API_KEY"),
+                                 tuple(os.environ.get("CC_TMDB_LANGS", "en-US").split(",")))
     presence: dict[int, dict] = {}                       # user_id -> state
     sockets: dict[str, dict[WebSocket, int]] = defaultdict(dict)   # room -> {ws: user_id}
     sent: dict[int, deque] = defaultdict(deque)          # user_id -> message times
@@ -70,11 +73,11 @@ def create_app(db: DB | None = None, clock=time.monotonic) -> FastAPI:
         return {"userId": uid, "token": token}
 
     @app.post("/api/nowplaying")
-    def nowplaying(ev: NowPlaying, user=Depends(user_of)):
+    async def nowplaying(ev: NowPlaying, user=Depends(user_of)):
         if ev.state == "stopped":
             presence.pop(user["id"], None)
             return {"room": None}
-        r = resolve(ev.title, ev.artist, ev.kind)
+        r = await matcher.resolve(ev.title, ev.artist, ev.kind)
         store.ensure_room(r.key, r.title, r.kind)
         presence[user["id"]] = {"room": r.key, "state": ev.state, "position": ev.position_sec, "seen": clock()}
         return {"room": {"key": r.key, "title": r.title, "kind": r.kind}}
