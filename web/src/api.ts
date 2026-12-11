@@ -13,9 +13,19 @@ export async function createSession(nickname: string): Promise<Session> {
   if (!r.ok) throw new Error("session");
   return { token: (await r.json()).token, nickname };
 }
-export const fetchLive = async (): Promise<Room[]> => (await fetch("/api/rooms/live")).json();
+/** GET with the session token; a 401 means this server does not know us (reads need a nickname), so go back to the gate. */
+async function authed(url: string): Promise<Response> {
+  const token = loadSession()?.token;
+  const r = await fetch(url, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+  if (r.status === 401) { saveSession(null); location.reload(); }
+  return r;
+}
+export async function fetchLive(): Promise<Room[]> {
+  const r = await authed("/api/rooms/live");
+  return r.ok ? r.json() : [];
+}
 export async function fetchRoom(key: string): Promise<RoomDetail | null> {
-  const r = await fetch(`/api/rooms/${encodeURIComponent(key)}`);
+  const r = await authed(`/api/rooms/${encodeURIComponent(key)}`);
   return r.ok ? r.json() : null;
 }
 /** Opens the room socket and authenticates with the first message (the token never goes in the URL). */

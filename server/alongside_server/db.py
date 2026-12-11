@@ -16,6 +16,10 @@ CREATE INDEX IF NOT EXISTS msg_room ON messages(room_key, id);
 """
 
 
+CACHE_MAX_AGE = 30 * 86400
+ROOM_MAX_AGE = 7 * 86400
+
+
 def _h(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -67,12 +71,21 @@ class DB:
         return [{"id": r["id"], "user": r["nickname"], "text": r["text"], "spoiler": bool(r["spoiler"]),
                  "positionSec": r["position_sec"], "ts": r["ts"]} for r in reversed(rows)]
 
-    def cache_get(self, key: str) -> str | None:
+    def cache_get(self, key: str) -> tuple[str, float] | None:
         with self._lock:
-            r = self._c.execute("SELECT value FROM match_cache WHERE cache_key=?", (key,)).fetchone()
-        return r["value"] if r else None
+            r = self._c.execute("SELECT value, ts FROM match_cache WHERE cache_key=?", (key,)).fetchone()
+        return (r["value"], r["ts"]) if r else None
 
-    def cache_set(self, key: str, value: str) -> None:
+    def cache_set(self, key: str, value: str, ts: float | None = None) -> None:
         with self._lock:
-            self._c.execute("INSERT OR REPLACE INTO match_cache(cache_key, value, ts) VALUES (?,?,?)", (key, value, time.time()))
+            self._c.execute("INSERT OR REPLACE INTO match_cache(cache_key, value, ts) VALUES (?,?,?)", (key, value, ts or time.time()))
+            self._c.commit()
+
+    def prune(self, now: float, keep_rooms: set[str] = frozenset()) -> None:
+        """Drop stale cache rows and abandoned empty rooms (never ones with messages or live presence)."""
+        with self._lock:
+            self._c.execute("DELETE FROM match_cache WHERE ts < ?", (now - CACHE_MAX_AGE,))
+            old = [r["key"] for r in self._c.execute(
+                "SELECT key FROM rooms WHERE created < ? AND key NOT IN (SELECT room_key FROM messages)", (now - ROOM_MAX_AGE,))]
+            self._c.executemany("DELETE FROM rooms WHERE key=?", [(k,) for k in old if k not in keep_rooms])
             self._c.commit()

@@ -8,5 +8,11 @@ services:
         required: false
     volumes: [cc-data:/data]
     restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 200
 volumes:
   cc-data:

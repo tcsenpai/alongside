@@ -1,8 +1,10 @@
+import asyncio
+
 import httpx
 import pytest
 
 from alongside_server.db import DB
-from alongside_server.matching import Matcher, cache_key, fold, parse_video, raw_room
+from alongside_server.matching import Matcher, cache_key, fold, lucene_escape, parse_video, raw_room, video_query
 
 
 @pytest.mark.parametrize("raw,q,ep", [
@@ -12,6 +14,12 @@ from alongside_server.matching import Matcher, cache_key, fold, parse_video, raw
     ("Dark - Staffel 1 Folge 3", "Dark", (1, 3)),
     ("Stagione 2 Episodio 5 Gomorra", "", (2, 5)),                      # marker first: nothing before it
     ("Inception (2010)", "Inception", None),
+    ("Wonder Woman [1984]", "Wonder Woman", None),
+    ("Blade Runner 2049", "Blade Runner 2049", None),       # a trailing year that belongs to the title
+    ("Wonder Woman 1984", "Wonder Woman 1984", None),
+    ("2001: A Space Odyssey", "2001: A Space Odyssey", None),
+    ("1917", "1917", None),                                  # nothing left / purely numeric: keep
+    ("1917 (2019)", "1917 (2019)", None),
     ("Parasite 2019 1080p", "Parasite", None),
     ("Spirited Away - Official Trailer", "Spirited Away", None),
     ("S01E02", "", (1, 2)),                                              # boundary: marker only
@@ -19,6 +27,14 @@ from alongside_server.matching import Matcher, cache_key, fold, parse_video, raw
 ])
 def test_parse_video(raw, q, ep):
     assert parse_video(raw) == (q, ep)
+
+
+def test_video_query_year_and_cache_key():
+    assert video_query("Dune (2021)") == ("Dune", None, 2021)
+    assert video_query("Parasite 2019 1080p") == ("Parasite", None, 2019)
+    assert video_query("Blade Runner 2049")[2] is None
+    assert cache_key("Dune (1984)", None, "video") != cache_key("Dune (2021)", None, "video")
+    assert cache_key("Dune (2021)", None, "video") == cache_key("dune [2021] 1080p", None, "video")
 
 
 def test_fold_strips_accents_and_punctuation():
@@ -65,15 +81,59 @@ async def test_language_fallback_uses_next_language():
     assert r.key == "tmdb:movie:429" and [x["language"] for x in calls] == ["en-US", "es-ES"]
 
 
-async def test_cache_avoids_second_request_and_errors_are_not_cached():
+class Clk:
+    t = 1_000_000.0
+    def __call__(self): return self.t
+
+
+async def test_cache_avoids_second_request():
     calls, c = tmdb({"en-US": [{"media_type": "movie", "id": 1, "title": "Inception", "vote_count": 100, "popularity": 1}]})
     m = matcher(c)
-    await m.resolve("Inception (2010)", None, "video"); await m.resolve("inception", None, "video")
+    await m.resolve("Inception (2010)", None, "video"); await m.resolve("inception [2010] 1080p", None, "video")
     assert len(calls) == 1
-    bad = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(503)))
-    m2 = matcher(bad)
-    assert (await m2.resolve("Oppenheimer", None, "video")).key.startswith("raw:")
-    assert m2.db.cache_get(cache_key("Oppenheimer", None, "video")) is None
+
+
+async def test_cache_ttls_positive_30d_negative_24h():
+    clk = Clk()
+    calls, c = tmdb({"en-US": [{"media_type": "movie", "id": 1, "title": "Inception", "vote_count": 100, "popularity": 1}]})
+    m = matcher(c, clock=clk)
+    await m.resolve("Inception", None, "video"); await m.resolve("Nothing Here", None, "video")
+    assert len(calls) == 2
+    clk.t += 86400 - 1                       # both still cached just under a day
+    await m.resolve("Inception", None, "video"); await m.resolve("Nothing Here", None, "video")
+    assert len(calls) == 2
+    clk.t += 2                               # the no-match entry expires, the match does not
+    await m.resolve("Inception", None, "video"); await m.resolve("Nothing Here", None, "video")
+    assert [x["query"] for x in calls] == ["Inception", "Nothing Here", "Nothing Here"]
+    clk.t += 30 * 86400
+    await m.resolve("Inception", None, "video")
+    assert len(calls) == 4
+
+
+async def test_transient_failure_is_cached_briefly():
+    clk, n = Clk(), []
+    def boom(r): n.append(1); return httpx.Response(503)
+    m = matcher(httpx.AsyncClient(transport=httpx.MockTransport(boom)), clock=clk)
+    assert (await m.resolve("Oppenheimer", None, "video")).key.startswith("raw:")
+    await m.resolve("Oppenheimer", None, "video")
+    assert len(n) == 1                       # heartbeats do not re-hit a failing API
+    clk.t += 61
+    await m.resolve("Oppenheimer", None, "video")
+    assert len(n) == 2
+
+
+async def test_raw_without_tmdb_key_is_not_cached():
+    _, c = tmdb({})
+    m = Matcher(DB(":memory:"), None, client=c)
+    assert (await m.resolve("Inception", None, "video")).key.startswith("raw:")
+    assert m.db.cache_get(cache_key("Inception", None, "video")) is None
+
+
+async def test_year_picks_the_matching_release():
+    _, c = tmdb({"en-US": [{"media_type": "movie", "id": 1, "title": "Dune", "release_date": "2021-09-15", "vote_count": 99, "popularity": 90},
+                           {"media_type": "movie", "id": 2, "title": "Dune", "release_date": "1984-12-14", "vote_count": 99, "popularity": 10}]})
+    assert (await matcher(c).resolve("Dune (1984)", None, "video")).key == "tmdb:movie:2"
+    assert (await matcher(c).resolve("Dune", None, "video")).key == "tmdb:movie:1"       # no year: popularity as before
 
 
 async def test_podcast_and_missing_key_skip_network():
@@ -99,6 +159,37 @@ async def test_music_needs_artist_and_exact_pair():
     assert (await matcher(mb(REC)).resolve("Blinding Lights", "A Girl Named Sue", "music")).key.startswith("raw:music:")  # wrong artist
     assert (await matcher(mb(REC)).resolve("Blinding Lights", None, "music")).key.startswith("raw:music:")                 # no artist
     assert (await matcher(mb(REC)).resolve("Blinding Light", "The Weeknd", "music")).key.startswith("raw:music:")          # title off by one char
+
+
+def test_lucene_escape():
+    assert lucene_escape('a"b (c) +d \\e: f/g && h') == r'a\"b \(c\) \+d \\e\: f\/g \&\& h'
+
+
+async def test_music_query_is_escaped_and_artist_matches_whole_tokens():
+    seen = []
+    def handler(req):
+        seen.append(req.url.params["query"])
+        return httpx.Response(200, json={"recordings": [{"id": "z", "title": "Sober", "artist-credit": [{"name": "Stool Pigeon"}]}]})
+    c = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    r = await matcher(c).resolve('So"ber', "Tool", "music")
+    assert seen == [r'recording:"So\"ber" AND artist:"Tool"']
+    assert (await matcher(c).resolve("Sober", "Tool", "music")).key.startswith("raw:music:")   # "tool" is inside "stool", not a token
+    assert (await matcher(c).resolve("Sober", "Stool Pigeon", "music")).key == "mb:recording:z"
+
+
+async def test_musicbrainz_queue_is_capped():
+    gate = asyncio.Event()
+    async def handler(req):
+        await gate.wait()
+        return httpx.Response(200, json={"recordings": []})
+    m = matcher(httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    tasks = [asyncio.create_task(m.resolve(f"Song {i}", "Artist", "music")) for i in range(25)]
+    await asyncio.sleep(0.1)
+    shed = [t for t in tasks if t.done()]
+    assert len(shed) == 25 - 21 and all(t.result().key.startswith("raw:music:") for t in shed)   # 1 running + 20 queued
+    assert m.db.cache_get(cache_key("Song 24", "Artist", "music")) is None                         # shed requests are not cached
+    gate.set()
+    await asyncio.gather(*tasks)
 
 
 def test_raw_room_is_stable_across_cosmetic_differences():
