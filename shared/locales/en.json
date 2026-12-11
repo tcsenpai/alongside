@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "CommonCinema",
+    "name": "Alongside",
     "tagline": "Watch alone. Talk together."
   },
   "nickname": {
@@ -43,7 +43,7 @@
   },
   "agent": {
     "share": "Share what I play",
-    "open": "Open CommonCinema",
+    "open": "Open Alongside",
     "quit": "Quit",
     "on": "Sharing is on",
     "off": "Sharing is off",

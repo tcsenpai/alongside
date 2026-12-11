@@ -121,7 +121,7 @@ class Matcher:
                 await asyncio.sleep(wait)
             q = f'recording:"{title}" AND artist:"{artist}"'.replace("\\", "")
             r = await self.http.get("https://musicbrainz.org/ws/2/recording", params={"query": q, "fmt": "json", "limit": 5},
-                                    headers={"User-Agent": f"commoncinema/0.1 ({os.environ.get('CC_CONTACT_URL', 'self-hosted community server')})"})
+                                    headers={"User-Agent": f"alongside/0.1 ({os.environ.get('CC_CONTACT_URL', 'self-hosted community server')})"})
             self._mb_last = time.monotonic()
         r.raise_for_status()
         for rec in r.json().get("recordings", []):

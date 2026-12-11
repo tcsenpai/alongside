@@ -52,7 +52,7 @@ def mb(q):
     for attempt in range(4):
         time.sleep(1.2)
         r = httpx.get("https://musicbrainz.org/ws/2/recording", params={"query": q, "fmt": "json", "limit": 1},
-                  headers={"User-Agent": "commoncinema-spike/0.1"}, timeout=15)
+                  headers={"User-Agent": "alongside-spike/0.1"}, timeout=15)
         if r.status_code == 200:
             return r.json().get("recordings", [])
     return []

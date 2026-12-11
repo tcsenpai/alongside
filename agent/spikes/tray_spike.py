@@ -20,7 +20,7 @@ def toggle(icon, item):
     state["sharing"] = not state["sharing"]; icon.icon = img(state["sharing"])
 menu = pystray.Menu(pystray.MenuItem("Share what I watch", toggle, checked=lambda i: state["sharing"]),
                     pystray.MenuItem("Quit", lambda icon, item: icon.stop()))
-icon = pystray.Icon("cc-spike", img(True), "CommonCinema spike", menu)
+icon = pystray.Icon("cc-spike", img(True), "Alongside spike", menu)
 samples = []
 
 def worker(icon):

@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "commoncinema-web",
+      "name": "alongside-web",
       "dependencies": {
         "i18next": "^25.0.0",
         "react": "^19.0.0",

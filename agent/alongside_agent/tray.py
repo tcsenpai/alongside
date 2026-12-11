@@ -12,7 +12,7 @@ from .config import Config
 from .nowplaying import detect
 from .sender import run
 
-log = logging.getLogger("commoncinema.tray")
+log = logging.getLogger("alongside.tray")
 _ICONS: dict[bool, Image.Image] = {}
 
 
@@ -53,7 +53,7 @@ def main() -> None:
         pystray.MenuItem(s["open"], lambda _i, _m: webbrowser.open(cfg.server_url)),
         pystray.MenuItem(s["quit"], lambda icon, _m: icon.stop()),
     )
-    icon = pystray.Icon("commoncinema", icon_image(cfg.sharing), s["on"] if cfg.sharing else s["off"], menu)
+    icon = pystray.Icon("alongside", icon_image(cfg.sharing), s["on"] if cfg.sharing else s["off"], menu)
 
     def setup(icon: pystray.Icon) -> None:
         icon.visible = True

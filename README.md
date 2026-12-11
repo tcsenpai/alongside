@@ -1,9 +1,9 @@
-# CommonCinema
+# Alongside
 
 Watch alone. Talk together.
 
-CommonCinema puts you in a chat room with the other people who are watching or listening to the same thing right now.
-A small desktop agent reads your OS "Now Playing", and only if you switch sharing on, tells a CommonCinema server
+Alongside puts you in a chat room with the other people who are watching or listening to the same thing right now.
+A small desktop agent reads your OS "Now Playing", and only if you switch sharing on, tells a Alongside server
 the title (and artist) of what you play. The server maps it to a room (a movie, a series episode, a song) and you chat in the browser.
 
 > Status: early MVP. macOS and Linux are tested; Windows is implemented but **unverified**.

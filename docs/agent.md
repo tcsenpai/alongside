@@ -1,12 +1,12 @@
 # Desktop agent
 
-A tray app that reads what you play and, if you allow it, shares the title/artist with a CommonCinema server.
+A tray app that reads what you play and, if you allow it, shares the title/artist with a Alongside server.
 
 ## Install (from source for now)
 ```sh
 cd agent && uv sync
-uv run python -m commoncinema_agent.tray          # tray app
-uv run python -m commoncinema_agent --consent     # headless runner
+uv run python -m alongside_agent.tray          # tray app
+uv run python -m alongside_agent --consent     # headless runner
 ```
 
 ### macOS
@@ -20,5 +20,5 @@ Works with any MPRIS player (Spotify, mpv with mpris, Firefox, Chromium, VLC...)
 Uses the system media transport controls. Implemented but not yet tested on real hardware.
 
 ## Config
-`agent.json` in your OS config folder (macOS `~/Library/Application Support/commoncinema/`, Linux `~/.config/commoncinema/`, Windows `%APPDATA%\commoncinema\`):
+`agent.json` in your OS config folder (macOS `~/Library/Application Support/alongside/`, Linux `~/.config/alongside/`, Windows `%APPDATA%\alongside\`):
 `server_url`, `nickname`, `deny_apps` (list of app id fragments that are never shared).

@@ -3,11 +3,11 @@ import json
 import httpx
 import pytest
 
-from commoncinema_agent.config import Config
-from commoncinema_agent.nowplaying import NowPlayingEvent
-from commoncinema_agent.nowplaying.fake import FakeSource
-from commoncinema_agent.privacy import payload, should_share
-from commoncinema_agent.sender import run
+from alongside_agent.config import Config
+from alongside_agent.nowplaying import NowPlayingEvent
+from alongside_agent.nowplaying.fake import FakeSource
+from alongside_agent.privacy import payload, should_share
+from alongside_agent.sender import run
 
 
 def ev(title="Dune", app="net.imput.helium", state="playing", **kw):

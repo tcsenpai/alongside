@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "CommonCinema",
+    "name": "Alongside",
     "tagline": "Guarda da solo. Parla insieme."
   },
   "nickname": {
@@ -43,7 +43,7 @@
   },
   "agent": {
     "share": "Condividi cosa riproduco",
-    "open": "Apri CommonCinema",
+    "open": "Apri Alongside",
     "quit": "Esci",
     "on": "Condivisione attiva",
     "off": "Condivisione disattivata",

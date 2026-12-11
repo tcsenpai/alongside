@@ -1,4 +1,4 @@
-"""`python -m commoncinema_agent` : headless runner. Tray UI wraps the same pieces."""
+"""`python -m alongside_agent` : headless runner. Tray UI wraps the same pieces."""
 import argparse
 import asyncio
 import logging
@@ -9,7 +9,7 @@ from .sender import run
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(prog="commoncinema-agent")
+    ap = argparse.ArgumentParser(prog="alongside-agent")
     ap.add_argument("--server", help="server URL (default: from config)")
     ap.add_argument("--nickname", help="nickname for the anonymous session")
     ap.add_argument("--consent", action="store_true",

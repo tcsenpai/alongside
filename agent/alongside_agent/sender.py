@@ -1,4 +1,4 @@
-"""Forward Now Playing events to a CommonCinema server, with heartbeat and clean stop."""
+"""Forward Now Playing events to a Alongside server, with heartbeat and clean stop."""
 import asyncio
 import dataclasses
 import logging
@@ -9,7 +9,7 @@ from .config import Config
 from .nowplaying import NowPlayingEvent, NowPlayingSource
 from .privacy import payload, should_share
 
-log = logging.getLogger("commoncinema.sender")
+log = logging.getLogger("alongside.sender")
 HEARTBEAT = 30.0   # server forgets a user after 90s without events
 
 

@@ -1,8 +1,8 @@
 """Live check of Matcher against the real TMDB/MusicBrainz (reads TMDB_API_KEY from ../.env, prints no secrets)."""
 import asyncio, os
 from pathlib import Path
-from commoncinema_server.db import DB
-from commoncinema_server.matching import Matcher
+from alongside_server.db import DB
+from alongside_server.matching import Matcher
 
 for line in (Path(__file__).resolve().parents[2] / ".env").read_text().splitlines():
     if "=" in line and not line.startswith("#"):

@@ -4,7 +4,7 @@ exec dbus-run-session -- sh -c '
   uv run --quiet --with dbus-next python spikes/linux/fake_player.py & sleep 1.5
   uv run --quiet python -c "
 import asyncio
-from commoncinema_agent.nowplaying import detect
+from alongside_agent.nowplaying import detect
 async def main():
     n = 0
     async for ev in detect().events():

@@ -15,7 +15,7 @@ def config_path() -> Path:
         base = Path.home() / "Library" / "Application Support"
     else:
         base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
-    return base / "commoncinema" / "agent.json"
+    return base / "alongside" / "agent.json"
 
 
 @dataclass

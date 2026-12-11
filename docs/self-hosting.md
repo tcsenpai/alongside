@@ -1,6 +1,6 @@
 # Self-hosting
 
-Run your own CommonCinema instance. Anyone can point their agent at it.
+Run your own Alongside instance. Anyone can point their agent at it.
 
 ## Requirements
 Docker with Compose. A reverse proxy with HTTPS (Caddy, nginx, Cloudflare Tunnel) if you expose it to the internet. The app needs WebSocket support on `/ws/`.
@@ -12,7 +12,7 @@ Docker with Compose. A reverse proxy with HTTPS (Caddy, nginx, Cloudflare Tunnel
 4. `docker compose up -d`. Data lives in the `cc-data` volume (SQLite).
 
 ## Pointing agents at your server
-Set `server_url` in the agent config (`agent.json`, see docs/agent.md) or run `commoncinema-agent --server https://your.host`.
+Set `server_url` in the agent config (`agent.json`, see docs/agent.md) or run `alongside-agent --server https://your.host`.
 
 ## Backups and limits
 Back up the `cc-data` volume. The server is a single process with in-memory presence by design; scale vertically first.

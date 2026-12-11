@@ -1,7 +1,7 @@
 """Bounded run of the real tray module (fake source). Quits itself after 5s; prints RSS and exit state."""
 import os, subprocess, threading
 import pystray
-from commoncinema_agent import tray
+from alongside_agent import tray
 
 orig = pystray.Icon.run
 def run(self, setup=None):

@@ -42,7 +42,7 @@ def clean_nickname(n: str) -> str:
 
 
 def create_app(db: DB | None = None, clock=time.monotonic, matcher: Matcher | None = None) -> FastAPI:
-    app = FastAPI(title="CommonCinema")
+    app = FastAPI(title="Alongside")
     store = db or DB()
     matcher = matcher or Matcher(store, os.environ.get("TMDB_API_KEY"),
                                  tuple(os.environ.get("CC_TMDB_LANGS", "en-US").split(",")))

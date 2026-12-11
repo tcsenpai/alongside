@@ -1,8 +1,8 @@
 import httpx
 import pytest
 
-from commoncinema_server.db import DB
-from commoncinema_server.matching import Matcher, cache_key, fold, parse_video, raw_room
+from alongside_server.db import DB
+from alongside_server.matching import Matcher, cache_key, fold, parse_video, raw_room
 
 
 @pytest.mark.parametrize("raw,q,ep", [
@@ -85,7 +85,7 @@ async def test_podcast_and_missing_key_skip_network():
 
 def mb(recordings):
     def handler(req):
-        assert req.url.host == "musicbrainz.org" and "commoncinema" in req.headers["user-agent"]
+        assert req.url.host == "musicbrainz.org" and "alongside" in req.headers["user-agent"]
         return httpx.Response(200, json={"recordings": recordings})
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 

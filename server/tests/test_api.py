@@ -2,9 +2,9 @@ import pytest
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from commoncinema_server import app as appmod
-from commoncinema_server.app import create_app
-from commoncinema_server.db import DB
+from alongside_server import app as appmod
+from alongside_server.app import create_app
+from alongside_server.db import DB
 
 EV = {"title": "Breaking Bad S01E02", "source_app": "x", "state": "playing", "kind": "video", "position_sec": 42.0}
 

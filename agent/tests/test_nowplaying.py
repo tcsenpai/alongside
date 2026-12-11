@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from commoncinema_agent.nowplaying import NowPlayingEvent, classify, detect
-from commoncinema_agent.nowplaying import linux, macos, windows
-from commoncinema_agent.nowplaying.fake import FakeSource
+from alongside_agent.nowplaying import NowPlayingEvent, classify, detect
+from alongside_agent.nowplaying import linux, macos, windows
+from alongside_agent.nowplaying.fake import FakeSource
 
 
 @pytest.mark.parametrize("app,artist,kind", [
@@ -119,7 +119,7 @@ def test_detect_dispatch_by_platform(monkeypatch):
 
 
 def test_agent_strings_cover_all_languages_and_substitute():
-    from commoncinema_agent import i18n
+    from alongside_agent import i18n
     for code in ("en", "it", "es"):
         s = i18n.load(code)
         assert {"share", "open", "quit", "on", "off", "consent"} <= s.keys()

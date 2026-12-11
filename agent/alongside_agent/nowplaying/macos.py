@@ -13,7 +13,7 @@ from typing import AsyncIterator
 from .base import NowPlayingEvent, classify
 
 PERL = "/usr/bin/perl"
-ADAPTER_DIR = Path.home() / "Library" / "Application Support" / "commoncinema" / "mediaremote-adapter"
+ADAPTER_DIR = Path.home() / "Library" / "Application Support" / "alongside" / "mediaremote-adapter"
 
 
 def _position(p: dict, now: datetime) -> float | None:

@@ -1,6 +1,6 @@
 # One command: docker compose up -d   (web UI + API on http://localhost:8000)
 services:
-  commoncinema:
+  alongside:
     build: .
     ports: ["${CC_PORT:-8000}:8000"]
     env_file:

@@ -3,7 +3,7 @@
 # Usage: build-mediaremote-adapter.sh [dest-dir]
 set -eu
 TAG=v0.9.1
-DEST=${1:-"$HOME/Library/Application Support/commoncinema/mediaremote-adapter"}
+DEST=${1:-"$HOME/Library/Application Support/alongside/mediaremote-adapter"}
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 git clone -q --depth 1 --branch "$TAG" https://github.com/ungive/mediaremote-adapter.git "$TMP/src"
 cd "$TMP/src"
