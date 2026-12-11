@@ -5,8 +5,11 @@ requires-python = ">=3.13"
 dependencies = [
     "httpx>=0.29.0",
     "pillow>=13.0.0",
-    "pyobjc-core>=13.1",
-    "pyobjc-framework-libdispatch>=13.1",
+    "pyobjc-core>=13.1; sys_platform == 'darwin'",
+    "pyobjc-framework-libdispatch>=13.1; sys_platform == 'darwin'",
+    "dbus-next>=0.2.3; sys_platform == 'linux'",
+    "winrt-runtime; sys_platform == 'win32'",
+    "winrt-Windows.Media.Control; sys_platform == 'win32'",
     "pystray>=0.19.5",
 ]
 
