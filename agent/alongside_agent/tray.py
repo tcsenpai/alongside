@@ -1,16 +1,20 @@
 """Tray app: pystray on the MAIN thread, the asyncio sender in a daemon thread. Sharing is OFF until the user turns it on."""
 import asyncio
 import logging
+import os
+import sys
 import threading
 import webbrowser
 from types import SimpleNamespace
 
+import httpx
 from PIL import Image, ImageDraw
 
 from . import i18n
 from .config import Config
 from .nowplaying import detect
 from .sender import request_stop, run
+from .settings import SettingsServer, actions_for
 
 log = logging.getLogger("alongside.tray")
 _ICONS: dict[bool, Image.Image] = {}
@@ -75,6 +79,34 @@ def main() -> None:
             cfg.save()
             icon.icon, icon.title = icon_image(False), s["off"]
 
+    def rename_remote() -> None:
+        token = cfg.token_for(cfg.server_url)
+        if not token:          # no session yet: the nickname is used when one is created
+            return
+        try:
+            httpx.patch(f"{cfg.server_url.rstrip('/')}/api/me", json={"nickname": cfg.nickname}, headers={"Authorization": f"Bearer {token}"}, timeout=10).raise_for_status()
+        except httpx.HTTPError:
+            log.warning("could not rename on the server", exc_info=True)
+
+    def restart() -> None:
+        """New server: leave the old one cleanly, then replace this process. Consent was given for the old server, so sharing starts off."""
+        h.quitting = True
+        cfg.sharing, cfg.consented = False, False
+        cfg.save()
+        request_stop(loop, stop, done)
+        os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
+
+    def saved(diff: set[str]) -> None:
+        todo = actions_for(diff)
+        if "wake" in todo:
+            loop.call_soon_threadsafe(wake.set)
+        if "rename" in todo:
+            threading.Thread(target=rename_remote, daemon=True, name="rename").start()
+        if "restart" in todo:
+            threading.Timer(0.5, restart).start()     # after the page confirming the save has been sent
+
+    settings = SettingsServer(cfg, s, saved)
+
     def quit_(icon, _item) -> None:
         h.quitting = True
         if not request_stop(loop, stop, done):   # leave + child cleanup BEFORE the loop dies
@@ -84,6 +116,7 @@ def main() -> None:
     menu = pystray.Menu(
         pystray.MenuItem(lambda _i: s["share"], toggle, checked=lambda _i: cfg.sharing),
         pystray.MenuItem(s["open"], lambda _i, _m: webbrowser.open(web_url(cfg))),
+        pystray.MenuItem(s["settings"], lambda _i, _m: webbrowser.open(settings.url())),
         pystray.MenuItem(s["quit"], quit_),
     )
     icon = pystray.Icon("alongside", icon_image(cfg.sharing), s["on"] if cfg.sharing else s["off"], menu)

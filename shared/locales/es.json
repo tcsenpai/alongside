@@ -69,7 +69,21 @@
     "quit": "Salir",
     "on": "Compartir está activado",
     "off": "Compartir está desactivado",
-    "consent": "Compartir activado: el título y el artista de lo que reproduces se envían a {{server}}. Puedes desactivarlo cuando quieras desde este menú."
+    "consent": "Compartir activado: el título y el artista de lo que reproduces se envían a {{server}}. Puedes desactivarlo cuando quieras desde este menú.",
+    "settings": "Ajustes…",
+    "settingsTitle": "Ajustes de Alongside",
+    "settingsServer": "Servidor",
+    "settingsInsecure": "Permitir http simple hacia este servidor (el token de sesión viaja sin cifrar)",
+    "settingsNickname": "Apodo",
+    "settingsDeny": "Aplicaciones que nunca se comparten",
+    "settingsDenyHint": "Un fragmento del nombre de la aplicación por línea, por ejemplo spotify. No distingue mayúsculas.",
+    "settingsSave": "Guardar",
+    "settingsSaved": "Guardado.",
+    "settingsRestart": "Guardado. El agente se reinicia para usar el nuevo servidor. Compartir sigue apagado hasta que lo enciendas de nuevo.",
+    "errUrl": "Escribe una dirección completa, por ejemplo https://alongside.example o http://192.168.1.4:8470",
+    "errHttp": "El http simple solo se permite en este equipo. Usa https o marca la casilla de arriba.",
+    "errNick": "Usa de 1 a 24 caracteres.",
+    "errDeny": "Cada entrada puede tener como máximo 100 caracteres."
   },
   "welcome": {
     "s1": "Instala el pequeño agente de escritorio.",

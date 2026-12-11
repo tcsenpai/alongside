@@ -69,7 +69,21 @@
     "quit": "Quit",
     "on": "Sharing is on",
     "off": "Sharing is off",
-    "consent": "Sharing on: the title and artist of what you play are sent to {{server}}. Turn it off any time from this menu."
+    "consent": "Sharing on: the title and artist of what you play are sent to {{server}}. Turn it off any time from this menu.",
+    "settings": "Settings…",
+    "settingsTitle": "Alongside settings",
+    "settingsServer": "Server",
+    "settingsInsecure": "Allow plain http to this server (the session token travels unencrypted)",
+    "settingsNickname": "Nickname",
+    "settingsDeny": "Never share these apps",
+    "settingsDenyHint": "One app name fragment per line, for example spotify. Matching ignores upper and lower case.",
+    "settingsSave": "Save",
+    "settingsSaved": "Saved.",
+    "settingsRestart": "Saved. The agent restarts to use the new server. Sharing is off until you turn it on again.",
+    "errUrl": "Enter a full address such as https://alongside.example or http://192.168.1.4:8470",
+    "errHttp": "Plain http is only allowed for this computer. Use https, or tick the box above.",
+    "errNick": "Use 1 to 24 characters.",
+    "errDeny": "Each entry can have at most 100 characters."
   },
   "welcome": {
     "s1": "Install the small desktop agent.",

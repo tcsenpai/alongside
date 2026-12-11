@@ -69,7 +69,21 @@
     "quit": "Esci",
     "on": "Condivisione attiva",
     "off": "Condivisione disattivata",
-    "consent": "Condivisione attiva: titolo e artista di ciò che riproduci vengono inviati a {{server}}. Puoi disattivarla in qualsiasi momento da questo menu."
+    "consent": "Condivisione attiva: titolo e artista di ciò che riproduci vengono inviati a {{server}}. Puoi disattivarla in qualsiasi momento da questo menu.",
+    "settings": "Impostazioni…",
+    "settingsTitle": "Impostazioni di Alongside",
+    "settingsServer": "Server",
+    "settingsInsecure": "Consenti http semplice verso questo server (il token di sessione viaggia in chiaro)",
+    "settingsNickname": "Nickname",
+    "settingsDeny": "App da non condividere mai",
+    "settingsDenyHint": "Un frammento del nome dell'app per riga, per esempio spotify. Maiuscole e minuscole non contano.",
+    "settingsSave": "Salva",
+    "settingsSaved": "Salvato.",
+    "settingsRestart": "Salvato. L'agent si riavvia per usare il nuovo server. La condivisione resta spenta finché non la riaccendi.",
+    "errUrl": "Inserisci un indirizzo completo, per esempio https://alongside.example o http://192.168.1.4:8470",
+    "errHttp": "L'http semplice è consentito solo per questo computer. Usa https, oppure spunta la casella sopra.",
+    "errNick": "Usa da 1 a 24 caratteri.",
+    "errDeny": "Ogni voce può avere al massimo 100 caratteri."
   },
   "welcome": {
     "s1": "Installa il piccolo agent desktop.",
