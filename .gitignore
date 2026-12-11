@@ -10,7 +10,8 @@ dist/
 *.sqlite
 *.db
 .DS_Store
-AGENTS.md
 .claude/
-.mycelium/
 _site/
+!.mycelium/*.db
+.mycelium/*.db-shm
+.mycelium/*.db-wal
