@@ -13,7 +13,7 @@ from .privacy import payload, should_share
 
 log = logging.getLogger("alongside.sender")
 HEARTBEAT = 30.0   # server forgets a user after 90s without events
-MIN_GAP = 10.0     # a player that reports its position every second must not eat the server limit of 6 posts a minute
+MIN_GAP = 15.0     # same-track ticks go out at most 4 a minute: the server allows 6, and track changes need the headroom
 STOP_TRIES, STOP_BACKOFF = 3, 0.5
 
 

@@ -134,3 +134,18 @@ def test_values_are_html_escaped_in_the_page(srv):
     cfg.nickname = '"><script>alert(1)</script>'
     page = call(host, "GET", path)[1]
     assert "<script>alert(1)</script>" not in page and "&lt;script&gt;" in page
+
+
+def test_rename_sends_the_token_and_new_name_and_survives_failures():
+    from alongside_agent.settings import rename_on_server
+    import httpx
+    seen = []
+    def handler(req):
+        seen.append((req.method, req.url.path, req.headers["authorization"], json.loads(req.content)))
+        return httpx.Response(200, json={})
+    cfg = Config(server_url="https://a.example/", nickname="bea", tokens={"https://a.example": "tok"})
+    assert rename_on_server(cfg, httpx.Client(transport=httpx.MockTransport(handler)))
+    assert seen == [("PATCH", "/api/me", "Bearer tok", {"nickname": "bea"})]
+    assert not rename_on_server(Config(server_url="https://a.example", nickname="bea"), httpx.Client(transport=httpx.MockTransport(handler)))   # no session: nothing sent
+    assert len(seen) == 1
+    assert not rename_on_server(cfg, httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(500))))                              # server error: no crash

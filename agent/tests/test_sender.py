@@ -321,3 +321,7 @@ async def test_a_skipped_tick_is_sent_after_min_gap_even_if_the_player_goes_quie
     await run(S(), cfg(), client(rec), min_gap=0.1, heartbeat=30)
     live = [p["position_sec"] for p in nowplaying(rec) if p["state"] == "playing"]
     assert abs(live[0] - 1.0) < 0.05 and live[1] >= 2.0 and len(live) == 2   # position keeps advancing while playing
+
+
+def test_steady_rate_leaves_headroom_under_the_server_limit_of_6_posts_a_minute():
+    assert 60 / sender.MIN_GAP <= 4 and 60 / sender.HEARTBEAT <= 4          # a track change or a stop must never be the post that hits 429

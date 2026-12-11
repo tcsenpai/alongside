@@ -4,15 +4,19 @@ It listens on 127.0.0.1 only, the URL carries a random secret, and every request
 checks stop a web page you happen to visit from reading or changing the agent through DNS rebinding or a cross-site form post.
 """
 import html
+import logging
 import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Callable
 from urllib.parse import parse_qs, urlsplit
 
+import httpx
+
 from . import i18n
 from .config import Config, check_server_url
 
+log = logging.getLogger("alongside.settings")
 MAX_BODY = 4096
 FIELDS = ("server_url", "nickname", "allow_insecure", "deny_apps")
 
@@ -42,6 +46,20 @@ def validate(form: dict[str, str], s: dict) -> tuple[dict, dict[str, str]]:
     if any(len(d) > 100 for d in deny):
         errors["deny_apps"] = s["errDeny"]
     return {"server_url": url, "nickname": nick, "allow_insecure": insecure, "deny_apps": deny}, errors
+
+
+def rename_on_server(cfg: Config, client: httpx.Client | None = None) -> bool:
+    """Same user, new name. No session yet means nothing to rename: the nickname is used when one is created."""
+    token = cfg.token_for(cfg.server_url)
+    if not token:
+        return False
+    try:
+        with (client or httpx.Client(timeout=10)) as c:
+            c.patch(f"{cfg.server_url.rstrip('/')}/api/me", json={"nickname": cfg.nickname}, headers={"Authorization": f"Bearer {token}"}).raise_for_status()
+        return True
+    except httpx.HTTPError:
+        log.warning("could not rename on the server", exc_info=True)
+        return False
 
 
 def changed(cfg: Config, values: dict) -> set[str]:
