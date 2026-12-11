@@ -162,6 +162,13 @@ def create_app(db: DB | None = None, clock=time.monotonic, matcher: Matcher | No
                 out.append({"key": key, "title": room["title"], "kind": room["kind"], "watching": n})
         return out
 
+    @app.get("/api/me/now")
+    def my_room(user=Depends(user_of)):
+        """The room this user's agent is in right now, so the web can offer to follow a track change."""
+        p = presence.get(user["id"])
+        room = store.room(p["room"]) if p and p["state"] != "stopped" and clock() - p["seen"] <= PRESENCE_TTL else None
+        return {"room": {"key": p["room"], "title": room["title"], "kind": room["kind"]} if room else None}
+
     @app.get("/api/rooms/{key}")
     def room(key: str, user=Depends(user_of)):
         r = store.room(key)

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Session, createSession, loadSession, saveSession } from "./api";
-import { Mark, Wordmark } from "./Brand";
+import { Mine, Session, createSession, fetchMine, loadSession, saveSession } from "./api";
+import { KindIcon, Mark, Wordmark } from "./Brand";
 import { DOCS_URL } from "./config";
 import { LANGS } from "./i18n";
 import Lobby from "./Lobby";
@@ -50,6 +50,33 @@ function NicknameGate({ onDone }: { onDone: (s: Session) => void }) {
   );
 }
 
+/** Polls where the user's own agent is, so a track change can be offered without moving anyone by force. */
+function useMine(enabled: boolean): Mine {
+  const [mine, setMine] = useState<Mine>(null);
+  useEffect(() => {
+    if (!enabled) { setMine(null); return; }   // without a session every poll would 401 and reload the page, wiping the nickname form
+    let alive = true;
+    const load = () => fetchMine().then((m) => alive && setMine(m)).catch(() => {});
+    load(); const id = setInterval(load, 5000);
+    return () => { alive = false; clearInterval(id); };
+  }, [enabled]);
+  return mine;
+}
+
+function FollowBanner({ mine, onJoin, onDismiss }: { mine: NonNullable<Mine>; onJoin: () => void; onDismiss: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div role="status" className="rise shrink-0 flex items-center gap-3 px-4 py-2 bg-brand/10 border-b border-brand/30 text-sm">
+      <KindIcon kind={mine.kind} className="text-brand shrink-0" />
+      <span className="min-w-0 flex-1 truncate">{t("room.nowPlaying", { title: mine.title })}</span>
+      <button onClick={onJoin} className="shrink-0 rounded-md bg-brand text-brand-ink font-semibold px-3 min-h-9 cursor-pointer hover:brightness-110 transition">{t("room.join")}</button>
+      <button onClick={onDismiss} aria-label={t("room.dismiss")} className="shrink-0 size-9 grid place-items-center text-ink-400 hover:text-ink-100 cursor-pointer">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </div>
+  );
+}
+
 function EmptyPane({ hasRooms }: { hasRooms: boolean }) {
   const { t } = useTranslation();
   return (
@@ -66,6 +93,7 @@ export default function App() {
   const { t, i18n } = useTranslation();
   const [session, setSession] = useState(loadSession);
   const [roomKey, go] = useRoute(); const [count, setCount] = useState(0);
+  const mine = useMine(!!session); const [dismissed, setDismissed] = useState<string | null>(null);
   useEffect(() => { if (!roomKey) document.title = t("app.name"); }, [t, i18n.language, roomKey]);
   if (!session) return <NicknameGate onDone={setSession} />;
 
@@ -86,6 +114,9 @@ export default function App() {
         </footer>
       </aside>
       <main className={`${roomKey ? "flex" : "hidden md:flex"} flex-1 min-w-0 flex-col bg-ink-950`}>
+        {roomKey && mine && mine.key !== roomKey && dismissed !== mine.key && (
+          <FollowBanner mine={mine} onJoin={() => go(roomPath(mine.key))} onDismiss={() => setDismissed(mine.key)} />
+        )}
         {roomKey ? <RoomView key={roomKey} roomKey={roomKey} session={session} onBack={() => go(null)} /> : <EmptyPane hasRooms={count > 0} />}
       </main>
     </div>

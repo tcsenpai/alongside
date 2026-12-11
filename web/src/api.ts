@@ -34,3 +34,9 @@ export function roomSocket(key: string, token: string): WebSocket {
   s.addEventListener("open", () => s.send(JSON.stringify({ token })));
   return s;
 }
+export type Mine = { key: string; title: string; kind: Kind } | null;
+/** The room the user's own agent is in right now (null when nothing is shared). */
+export async function fetchMine(): Promise<Mine> {
+  const r = await authed("/api/me/now");
+  return r.ok ? (await r.json()).room : null;
+}

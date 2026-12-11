@@ -37,7 +37,10 @@
     "atTime": "en el minuto {{time}} de su reproducción",
     "here_one": "{{count}} presente",
     "here_other": "{{count}} presentes",
-    "limit": "quedan {{left}}"
+    "limit": "quedan {{left}}",
+    "nowPlaying": "Reproduciendo: {{title}}",
+    "join": "Ir a la sala",
+    "dismiss": "Cerrar"
   },
   "errors": {
     "rate_limited": "Más despacio, por favor.",

@@ -286,3 +286,15 @@ def test_prune_runs_at_startup_and_keeps_rooms_with_messages():
     create_app(db)
     assert db.room("empty") is None and db.room("chatty") is not None
     assert db.cache_get("stale") is None and db.cache_get("fresh") is not None
+
+
+def test_me_now_follows_the_agent_presence(client):
+    h, _ = login(client)
+    assert client.get("/api/me/now").status_code == 401
+    assert client.get("/api/me/now", headers=h).json() == {"room": None}
+    a = client.post("/api/nowplaying", json=EV, headers=h).json()["room"]["key"]
+    assert client.get("/api/me/now", headers=h).json()["room"]["key"] == a
+    b = client.post("/api/nowplaying", json={**EV, "title": "Dune: Part Two"}, headers=h).json()["room"]["key"]
+    assert b != a and client.get("/api/me/now", headers=h).json()["room"]["key"] == b      # track change moves it
+    client.post("/api/nowplaying", json={**EV, "state": "stopped"}, headers=h)
+    assert client.get("/api/me/now", headers=h).json() == {"room": None}

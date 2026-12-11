@@ -37,7 +37,10 @@
     "atTime": "al minuto {{time}} della loro riproduzione",
     "here_one": "{{count}} presente",
     "here_other": "{{count}} presenti",
-    "limit": "{{left}} rimasti"
+    "limit": "{{left}} rimasti",
+    "nowPlaying": "In riproduzione: {{title}}",
+    "join": "Vai alla stanza",
+    "dismiss": "Chiudi"
   },
   "errors": {
     "rate_limited": "Vai un po' più piano.",

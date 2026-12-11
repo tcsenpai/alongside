@@ -37,7 +37,10 @@
     "atTime": "at {{time}} of their playback",
     "here_one": "{{count}} here",
     "here_other": "{{count}} here",
-    "limit": "{{left}} left"
+    "limit": "{{left}} left",
+    "nowPlaying": "Now playing: {{title}}",
+    "join": "Join the room",
+    "dismiss": "Dismiss"
   },
   "errors": {
     "rate_limited": "Slow down a little.",
