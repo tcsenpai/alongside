@@ -186,6 +186,16 @@ def create_app(db: DB | None = None, clock=time.monotonic, matcher: Matcher | No
                 out.append({"key": key, "title": room["title"], "kind": room["kind"], "watching": n})
         return out
 
+    @app.get("/api/me")
+    def me(user=Depends(user_of)):
+        return {"userId": user["id"], "nickname": user["nickname"]}
+
+    @app.patch("/api/me")
+    def rename(body: SessionIn, user=Depends(user_of)):
+        nick = clean_nickname(body.nickname)
+        store.rename_user(user["id"], nick)
+        return {"userId": user["id"], "nickname": nick}
+
     @app.get("/api/me/now")
     def my_room(user=Depends(user_of)):
         """The room this user's agent is in right now, so the web can offer to follow a track change."""

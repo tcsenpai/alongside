@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Mine, Session, createSession, fetchMine, loadSession, saveSession } from "./api";
+import { Mine, Session, createSession, fetchMe, fetchMine, loadSession, parseHandoff, renameMe, saveSession } from "./api";
 import { KindIcon, Mark, Wordmark } from "./Brand";
 import { DOCS_URL } from "./config";
 import { LANGS } from "./i18n";
@@ -24,13 +24,17 @@ function Steps() {
   );
 }
 
-function NicknameGate({ onDone }: { onDone: (s: Session) => void }) {
+/** First visit: pick a nickname and get a session. With `current` (the "Change" link) it only renames the same user, so the browser stays linked to the agent. */
+function NicknameGate({ onDone, current, onCancel }: { onDone: (s: Session) => void; current?: Session; onCancel?: () => void }) {
   const { t } = useTranslation();
-  const [name, setName] = useState(""); const [busy, setBusy] = useState(false); const [failed, setFailed] = useState(false);
+  const [name, setName] = useState(current?.nickname ?? ""); const [busy, setBusy] = useState(false); const [failed, setFailed] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); const n = name.trim(); if (!n || busy) return;
     setBusy(true); setFailed(false);
-    try { const s = await createSession(n); saveSession(s); onDone(s); } catch { setFailed(true); } finally { setBusy(false); }
+    try {
+      const s = current ? { ...current, nickname: await renameMe(current.token, n) } : await createSession(n);
+      saveSession(s); onDone(s);
+    } catch { setFailed(true); } finally { setBusy(false); }
   };
   return (
     <main className="h-full overflow-y-auto grid place-items-center p-6">
@@ -43,6 +47,7 @@ function NicknameGate({ onDone }: { onDone: (s: Session) => void }) {
           <p className="text-xs text-ink-500">{t("nickname.hint")}</p>
           {failed && <p role="alert" className="text-sm text-brand">{t("errors.session")}</p>}
           <button disabled={!name.trim() || busy} className="w-full min-h-11 rounded-lg bg-brand text-brand-ink font-semibold hover:brightness-110 transition disabled:opacity-40 cursor-pointer disabled:cursor-default">{t("nickname.join")}</button>
+          {onCancel && <button type="button" onClick={onCancel} className="w-full min-h-11 text-sm text-ink-400 hover:text-ink-100 cursor-pointer">{t("nickname.cancel")}</button>}
         </form>
         <p className="text-xs text-ink-500">{t("welcome.privacy")}</p>
       </div>
@@ -68,9 +73,9 @@ function FollowBanner({ mine, onJoin, onDismiss }: { mine: NonNullable<Mine>; on
   return (
     <div role="status" className="rise shrink-0 flex items-center gap-3 px-4 py-2 bg-brand/10 border-b border-brand/30 text-sm">
       <KindIcon kind={mine.kind} className="text-brand shrink-0" />
-      <span className="min-w-0 flex-1 truncate">{t("room.nowPlaying", { title: mine.title })}</span>
-      <button onClick={onJoin} className="shrink-0 rounded-md bg-brand text-brand-ink font-semibold px-3 min-h-9 cursor-pointer hover:brightness-110 transition">{t("room.join")}</button>
-      <button onClick={onDismiss} aria-label={t("room.dismiss")} className="shrink-0 size-9 grid place-items-center text-ink-400 hover:text-ink-100 cursor-pointer">
+      <span className="min-w-0 flex-1 line-clamp-2 leading-snug">{t("room.nowPlaying", { title: mine.title })}</span>
+      <button onClick={onJoin} className="shrink-0 rounded-md bg-brand text-brand-ink font-semibold px-3 min-h-11 cursor-pointer hover:brightness-110 transition">{t("room.join")}</button>
+      <button onClick={onDismiss} aria-label={t("room.dismiss")} className="shrink-0 size-11 -mr-2 grid place-items-center text-ink-400 hover:text-ink-100 cursor-pointer">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
     </div>
@@ -91,26 +96,39 @@ function EmptyPane({ hasRooms }: { hasRooms: boolean }) {
 
 export default function App() {
   const { t, i18n } = useTranslation();
-  const [session, setSession] = useState(loadSession);
+  const [session, setSession] = useState(loadSession); const [renaming, setRenaming] = useState(false);
+  // "Open Alongside" in the tray arrives as /#t=<agent token>: adopt it so this browser and the agent are the same user.
+  const [adopting, setAdopting] = useState(() => parseHandoff(location.hash));
   const [roomKey, go] = useRoute(); const [count, setCount] = useState(0);
   const mine = useMine(!!session); const [dismissed, setDismissed] = useState<string | null>(null);
   useEffect(() => { if (!roomKey) document.title = t("app.name"); }, [t, i18n.language, roomKey]);
+  useEffect(() => {
+    if (!adopting) return;
+    history.replaceState(null, "", location.pathname + location.search);   // the token must not stay in the address bar or the history entry
+    fetchMe(adopting).then((me) => { const s = { token: adopting, nickname: me.nickname, userId: me.userId }; saveSession(s); setSession(s); })
+      .catch(() => {}).finally(() => setAdopting(null));   // an unknown token (e.g. server reset) falls through to the normal gate
+  }, [adopting]);
+  useEffect(() => {   // sessions saved before userId existed
+    if (session && session.userId == null) fetchMe(session.token).then((me) => { const s = { ...session, userId: me.userId, nickname: me.nickname }; saveSession(s); setSession(s); }).catch(() => {});
+  }, [session]);
+  if (adopting) return <div className="h-full grid place-items-center"><div className="size-6 rounded-full border-2 border-ink-700 border-t-brand animate-spin" role="status" aria-label={t("room.loading")} /></div>;
+  if (session && renaming) return <NicknameGate current={session} onDone={(s) => { setSession(s); setRenaming(false); }} onCancel={() => setRenaming(false)} />;
   if (!session) return <NicknameGate onDone={setSession} />;
 
   return (
     <div className="h-full flex">
       <aside className={`${roomKey ? "hidden md:flex" : "flex"} w-full md:w-80 shrink-0 flex-col border-r border-ink-800 bg-ink-950`}>
         <header className="flex items-center justify-between px-4 h-14 border-b border-ink-800">
-          <button onClick={() => go(null)} aria-label={t("app.name")} className="cursor-pointer"><Wordmark size={26} /></button>
+          <button onClick={() => go(null)} aria-label={t("app.name")} className="min-h-11 cursor-pointer"><Wordmark size={26} /></button>
           <select aria-label={t("language.label")} value={i18n.language} onChange={(e) => i18n.changeLanguage(e.target.value)}
-            className="bg-ink-900 text-sm rounded-md px-2 py-1.5 border border-ink-700 cursor-pointer">
+            className="bg-ink-900 text-sm rounded-md px-2 min-h-11 border border-ink-700 cursor-pointer">
             {Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </header>
         <Lobby active={roomKey} onOpen={(k) => go(roomPath(k))} onCount={setCount} />
         <footer className="px-4 h-14 flex items-center justify-between border-t border-ink-800 text-sm text-ink-400">
           <span className="flex items-center gap-2 min-w-0"><span className="size-2 rounded-full bg-brand shrink-0" /><span className="truncate">{session.nickname}</span></span>
-          <button className="px-2 py-2 -mr-2 hover:text-ink-100 cursor-pointer" onClick={() => { saveSession(null); setSession(null); go(null); }}>{t("nickname.change")}</button>
+          <button className="px-3 min-h-11 -mr-3 hover:text-ink-100 cursor-pointer" onClick={() => setRenaming(true)}>{t("nickname.change")}</button>
         </footer>
       </aside>
       <main className={`${roomKey ? "flex" : "hidden md:flex"} flex-1 min-w-0 flex-col bg-ink-950`}>

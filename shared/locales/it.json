@@ -8,7 +8,8 @@
     "hint": "Nessun account necessario. Solo un nome che gli altri vedranno.",
     "placeholder": "Il tuo nickname",
     "join": "Entra",
-    "change": "Cambia"
+    "change": "Cambia",
+    "cancel": "Annulla"
   },
   "lobby": {
     "title": "In corso adesso",
@@ -21,7 +22,8 @@
     "emptyAction": "Scarica l'agent",
     "searchEmpty": "Nessuna stanza corrisponde alla ricerca.",
     "pick": "Scegli una stanza per entrare in chat.",
-    "pickHint": "Le stanze a sinistra sono attive adesso."
+    "pickHint": "Le stanze a sinistra sono attive adesso.",
+    "offline": "Server non raggiungibile. Riprovo…"
   },
   "room": {
     "empty": "Ancora nessun messaggio. Di' qualcosa.",
@@ -41,7 +43,11 @@
     "nowPlaying": "In riproduzione: {{title}}",
     "join": "Vai alla stanza",
     "dismiss": "Chiudi",
-    "youtube": "Cerca su YouTube"
+    "youtube": "Cerca su YouTube",
+    "loading": "Caricamento",
+    "loadFailed": "Impossibile caricare questa stanza.",
+    "retry": "Riprova",
+    "tooMany": "Troppe schede aperte. Chiudine una per continuare."
   },
   "errors": {
     "rate_limited": "Vai un po' più piano.",

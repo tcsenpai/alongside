@@ -24,6 +24,13 @@ def icon_image(on: bool) -> Image.Image:
     return _ICONS[on]
 
 
+def web_url(cfg: Config) -> str:
+    """Where "Open Alongside" goes. The session token rides in the URL fragment (never sent to the server or logged by it) so the
+    browser becomes the same user as this agent: that is what lets the web offer to follow your track and stamp your messages."""
+    token = cfg.token_for(cfg.server_url)
+    return f"{cfg.server_url.rstrip('/')}/#t={token}" if token else cfg.server_url
+
+
 def startup_notice(cfg: Config, s: dict) -> str | None:
     """Persisted consent resumes sharing on launch: say so out loud instead of silently."""
     return s["on"] if cfg.sharing else None
@@ -76,7 +83,7 @@ def main() -> None:
 
     menu = pystray.Menu(
         pystray.MenuItem(lambda _i: s["share"], toggle, checked=lambda _i: cfg.sharing),
-        pystray.MenuItem(s["open"], lambda _i, _m: webbrowser.open(cfg.server_url)),
+        pystray.MenuItem(s["open"], lambda _i, _m: webbrowser.open(web_url(cfg))),
         pystray.MenuItem(s["quit"], quit_),
     )
     icon = pystray.Icon("alongside", icon_image(cfg.sharing), s["on"] if cfg.sharing else s["off"], menu)

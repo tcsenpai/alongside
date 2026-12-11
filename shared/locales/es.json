@@ -8,7 +8,8 @@
     "hint": "No hace falta cuenta. Solo un nombre que verán los demás.",
     "placeholder": "Tu apodo",
     "join": "Entrar",
-    "change": "Cambiar"
+    "change": "Cambiar",
+    "cancel": "Cancelar"
   },
   "lobby": {
     "title": "Ahora mismo",
@@ -21,7 +22,8 @@
     "emptyAction": "Obtener el agente",
     "searchEmpty": "Ninguna sala coincide con la búsqueda.",
     "pick": "Elige una sala para unirte al chat.",
-    "pickHint": "Las salas de la izquierda están activas ahora."
+    "pickHint": "Las salas de la izquierda están activas ahora.",
+    "offline": "No se puede conectar con el servidor. Reintentando…"
   },
   "room": {
     "empty": "Aún no hay mensajes. Di algo.",
@@ -41,7 +43,11 @@
     "nowPlaying": "Reproduciendo: {{title}}",
     "join": "Ir a la sala",
     "dismiss": "Cerrar",
-    "youtube": "Buscar en YouTube"
+    "youtube": "Buscar en YouTube",
+    "loading": "Cargando",
+    "loadFailed": "No se pudo cargar esta sala.",
+    "retry": "Reintentar",
+    "tooMany": "Hay demasiadas pestañas abiertas. Cierra una para continuar."
   },
   "errors": {
     "rate_limited": "Más despacio, por favor.",

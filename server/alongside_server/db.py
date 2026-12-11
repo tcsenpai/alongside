@@ -55,6 +55,11 @@ class DB:
         with self._lock:
             return self._c.execute("SELECT key, title, kind FROM rooms WHERE key=?", (key,)).fetchone()
 
+    def rename_user(self, user_id: int, nickname: str) -> None:
+        with self._lock:
+            self._c.execute("UPDATE users SET nickname=? WHERE id=?", (nickname, user_id))
+            self._c.commit()
+
     def add_message(self, room_key: str, user_id: int, nickname: str, text: str, spoiler: bool, position_sec: float | None) -> dict:
         ts = time.time()
         with self._lock:
@@ -62,13 +67,13 @@ class DB:
                 "INSERT INTO messages(room_key,user_id,nickname,text,spoiler,position_sec,ts) VALUES (?,?,?,?,?,?,?)",
                 (room_key, user_id, nickname, text, int(spoiler), position_sec, ts))
             self._c.commit()
-        return {"id": cur.lastrowid, "user": nickname, "text": text, "spoiler": spoiler, "positionSec": position_sec, "ts": ts}
+        return {"id": cur.lastrowid, "userId": user_id, "user": nickname, "text": text, "spoiler": spoiler, "positionSec": position_sec, "ts": ts}
 
     def last_messages(self, room_key: str, limit: int = 50) -> list[dict]:
         with self._lock:
-            rows = self._c.execute("SELECT id,nickname,text,spoiler,position_sec,ts FROM messages WHERE room_key=? ORDER BY id DESC LIMIT ?",
+            rows = self._c.execute("SELECT id,user_id,nickname,text,spoiler,position_sec,ts FROM messages WHERE room_key=? ORDER BY id DESC LIMIT ?",
                                    (room_key, limit)).fetchall()
-        return [{"id": r["id"], "user": r["nickname"], "text": r["text"], "spoiler": bool(r["spoiler"]),
+        return [{"id": r["id"], "userId": r["user_id"], "user": r["nickname"], "text": r["text"], "spoiler": bool(r["spoiler"]),
                  "positionSec": r["position_sec"], "ts": r["ts"]} for r in reversed(rows)]
 
     def cache_get(self, key: str) -> tuple[str, float] | None:

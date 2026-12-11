@@ -8,7 +8,8 @@
     "hint": "No account needed. Just a name others will see.",
     "placeholder": "Your nickname",
     "join": "Enter",
-    "change": "Change"
+    "change": "Change",
+    "cancel": "Cancel"
   },
   "lobby": {
     "title": "Happening now",
@@ -21,7 +22,8 @@
     "emptyAction": "Get the agent",
     "searchEmpty": "No room matches your search.",
     "pick": "Pick a room to join the chat.",
-    "pickHint": "Rooms on the left are live right now."
+    "pickHint": "Rooms on the left are live right now.",
+    "offline": "Cannot reach the server. Retrying…"
   },
   "room": {
     "empty": "No messages yet. Say something about it.",
@@ -41,7 +43,11 @@
     "nowPlaying": "Now playing: {{title}}",
     "join": "Join the room",
     "dismiss": "Dismiss",
-    "youtube": "Find on YouTube"
+    "youtube": "Find on YouTube",
+    "loading": "Loading",
+    "loadFailed": "Could not load this room.",
+    "retry": "Try again",
+    "tooMany": "Too many tabs are open. Close one to continue."
   },
   "errors": {
     "rate_limited": "Slow down a little.",

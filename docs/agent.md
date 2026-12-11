@@ -36,4 +36,5 @@ This sets `allow_insecure: true` in the config; the token is then readable by an
 - Quit (and a stopped source) sends a "stopped" event built from the last thing actually shared, retried up to 3 times.
 - macOS: if the adapter process dies, the agent leaves the room, then restarts it (1 s, doubling to 30 s) and logs it.
 - Linux: with several MPRIS players, the one playing wins, else the most recently changed; players that start or exit later are picked up (D-Bus wiring untested outside Linux).
+- "Open Alongside" in the tray opens the web app as the same user as the agent: the link is `<server>/#t=<session token>`. The part after `#` never goes to the server, and the web app removes it from the address bar right away. This is what lets the web offer to follow your track change and stamp your messages with your playback position. Treat that link like a password: do not paste it anywhere. Opening the web app by hand gives you a separate nickname session that is not linked to the agent.
 - If sharing was left on, the tray says "Sharing is on" at startup. If the source stops for good, the tray switches sharing off.

@@ -341,3 +341,21 @@ def test_unknown_room_socket_closes_4404_not_4401(client):
         with pytest.raises(WebSocketDisconnect) as e:
             w.receive_json()
         assert e.value.code == 4404
+
+
+def test_me_returns_and_renames_the_same_user_and_messages_carry_user_id(client):
+    h, t = login(client, "ana")
+    assert client.get("/api/me").status_code == 401 and client.patch("/api/me", json={"nickname": "x"}).status_code == 401
+    me = client.get("/api/me", headers=h).json()
+    assert me["nickname"] == "ana" and isinstance(me["userId"], int)
+    assert client.patch("/api/me", json={"nickname": "  "}, headers=h).status_code == 422
+    assert client.patch("/api/me", json={"nickname": "x" * 25}, headers=h).status_code == 422
+    assert client.patch("/api/me", json={"nickname": "bea"}, headers=h).json() == {"userId": me["userId"], "nickname": "bea"}
+    assert client.get("/api/me", headers=h).json()["nickname"] == "bea"           # same token, same user, new name
+    key = client.post("/api/nowplaying", json=EV, headers=h).json()["room"]["key"]
+    with client.websocket_connect(f"/ws/rooms/{key}") as w:
+        w.send_json({"token": t}); assert w.receive_json()["type"] == "ready"
+        w.send_json({"text": "hi"})
+        live = w.receive_json()
+    assert live["userId"] == me["userId"] and live["user"] == "bea"
+    assert client.get(f"/api/rooms/{key}", headers=h).json()["messages"][0]["userId"] == me["userId"]   # persisted history too

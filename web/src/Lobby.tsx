@@ -6,10 +6,10 @@ import { DOCS_URL } from "./config";
 
 export default function Lobby({ active, onOpen, onCount }: { active: string | null; onOpen: (key: string) => void; onCount: (n: number) => void }) {
   const { t } = useTranslation();
-  const [rooms, setRooms] = useState<Room[] | null>(null); const [q, setQ] = useState("");
+  const [rooms, setRooms] = useState<Room[] | null>(null); const [q, setQ] = useState(""); const [failed, setFailed] = useState(false);
   useEffect(() => {
     let alive = true;
-    const load = () => fetchLive().then((r) => alive && setRooms(r)).catch(() => alive && setRooms((p) => p ?? []));
+    const load = () => fetchLive().then((r) => { if (alive) { setRooms(r); setFailed(false); } }).catch(() => alive && setFailed(true));   // keep the last list on screen when a poll fails
     load(); const id = setInterval(load, 5000);
     return () => { alive = false; clearInterval(id); };
   }, []);
@@ -22,10 +22,11 @@ export default function Lobby({ active, onOpen, onCount }: { active: string | nu
           <span className="size-1.5 rounded-full bg-live live-dot" />{t("lobby.title")}
         </h2>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("lobby.search")} aria-label={t("lobby.search")}
-          className="w-full rounded-lg bg-ink-900 border border-ink-700 px-3 py-2 text-sm outline-none focus:border-brand placeholder:text-ink-500" />
+          className="w-full min-h-11 rounded-lg bg-ink-900 border border-ink-700 px-3 text-sm outline-none focus:border-brand placeholder:text-ink-500" />
       </div>
-      <ul className="flex-1 min-h-0 overflow-y-auto px-2 pb-2 space-y-0.5" aria-busy={rooms === null}>
-        {rooms === null && [0, 1, 2].map((i) => <li key={i} className="h-14 mx-1 rounded-lg bg-ink-900/70 animate-pulse" />)}
+      <ul className="flex-1 min-h-0 overflow-y-auto px-2 pb-2 space-y-0.5" aria-busy={rooms === null && !failed}>
+        {failed && <li role="status" className="px-3 py-3 text-sm text-brand">{t("lobby.offline")}</li>}
+        {rooms === null && !failed && [0, 1, 2].map((i) => <li key={i} className="h-14 mx-1 rounded-lg bg-ink-900/70 animate-pulse" />)}
         {shown.map((r) => (
           <li key={r.key} className="rise">
             <button onClick={() => onOpen(r.key)} aria-current={active === r.key ? "page" : undefined}

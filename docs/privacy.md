@@ -6,6 +6,7 @@
 - If sharing was left on from last time, the tray tells you at startup.
 - `deny_apps` in the agent config blocks apps you never want shared.
 - The server stores a nickname, a hashed session token and the chat messages you write. No email, no IP logs by the app itself (your reverse proxy may log).
+- The tray's "Open Alongside" link carries the agent's session token in the URL fragment (after `#`), so the browser and the agent are one anonymous user. A fragment is not sent to the server; the web app clears it from the address bar, though the browser may keep the original link in its own history. Renaming yourself in the web app keeps the same user.
 - An instance operator can read chat messages. Pick an instance you trust, or run your own.
 - Live rooms and room history (the last 50 messages, with nicknames) are visible to anyone who has a nickname on that instance: reads require a session token, but getting one only takes a nickname, so treat them as semi-public.
 - When a title cannot be matched to a known film, show or song, the room is named with the raw text the player reported, and that text is shown to everyone who can see the room.

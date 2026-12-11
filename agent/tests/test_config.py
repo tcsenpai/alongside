@@ -9,7 +9,7 @@ import pytest
 
 from alongside_agent import config
 from alongside_agent.config import Config, check_server_url, origin
-from alongside_agent.tray import startup_notice
+from alongside_agent.tray import startup_notice, web_url
 
 
 def test_origin_normalises():
@@ -100,3 +100,14 @@ def test_cli_insecure_flag_allows_and_persists(tmp_path):
     assert r.returncode == 0, r.stderr
     saved = next(tmp_path.rglob("agent.json"))
     assert json.loads(saved.read_text())["allow_insecure"] is True
+
+
+def test_open_link_carries_the_token_of_this_server_only():
+    cfg = Config(server_url="http://192.168.1.4:8470")
+    assert web_url(cfg) == "http://192.168.1.4:8470"                        # no session yet: plain link, the web asks for a nickname
+    cfg.set_token("http://192.168.1.4:8470", "tok_A-1")
+    assert web_url(cfg) == "http://192.168.1.4:8470/#t=tok_A-1"             # fragment, so the server never sees it
+    cfg.server_url = "http://192.168.1.4:8470/"
+    assert web_url(cfg) == "http://192.168.1.4:8470/#t=tok_A-1"             # trailing slash does not double up
+    cfg.server_url = "https://other.example"
+    assert web_url(cfg) == "https://other.example"                          # a token issued by another origin is never leaked to this one
