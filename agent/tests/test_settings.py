@@ -80,17 +80,24 @@ def call(host, method, path, body="", headers=None):
 def test_page_is_served_only_on_the_secret_path_for_the_right_host(srv):
     server, _cfg, _seen, host, path = srv
     status, body, r = call(host, "GET", path)
+    assert r.getheader("Referrer-Policy") == "same-origin"         # no-referrer would make browsers send Origin: null on the form's own POST, which is refused
     assert status == 200 and 'value="ana"' in body and r.getheader("Cache-Control") == "no-store" and "form-action 'self'" in r.getheader("Content-Security-Policy")
     assert call(host, "GET", "/")[0] == 404 and call(host, "GET", path + "x")[0] == 404          # secret is exact
     assert call(host, "GET", path, headers={"Host": "evil.example"})[0] == 403                       # DNS rebinding
     assert call(host, "GET", path, headers={"Host": host.replace("127.0.0.1", "localhost")})[0] == 200
+    for origin in ("null", "chrome-extension://abc", f"http://{host}"):      # browsers and extensions may add one to a plain page open: that is not an attack
+        assert call(host, "GET", path, headers={"Origin": origin})[0] == 200
+    status, body, _r = call(host, "GET", path, headers={"Host": "evil.example"})
+    assert status == 403 and "host" in body                                    # the refusal says why, so a real failure can be diagnosed
 
 
 def test_cross_site_post_is_refused_and_changes_nothing(srv):
     _server, cfg, seen, host, path = srv
     status, _b, _r = call(host, "POST", path, "server_url=https%3A%2F%2Fa.example&nickname=evil", {"Origin": "https://evil.example"})
     assert status == 403 and cfg.nickname == "ana" and seen == []
+    assert call(host, "POST", path, "server_url=https%3A%2F%2Fa.example&nickname=evil", {"Origin": "null"})[0] == 403      # privacy-stripped cross-site post
     assert call(host, "POST", path, "nickname=x", {"Host": "evil.example"})[0] == 403
+    assert cfg.nickname == "ana"
 
 
 def test_valid_save_updates_config_on_disk_and_reports_the_change(srv):

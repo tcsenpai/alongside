@@ -139,35 +139,40 @@ class SettingsServer:
                 data = body.encode()
                 self.send_response(code)
                 for k, v in (("Content-Type", ctype), ("Content-Length", str(len(data))), ("Cache-Control", "no-store"), ("X-Frame-Options", "DENY"),
-                             ("Referrer-Policy", "no-referrer"),
+                             ("Referrer-Policy", "same-origin"),
                              ("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'")):
                     self.send_header(k, v)
                 self.end_headers()
                 self.wfile.write(data)
 
-            def _allowed(self) -> bool:
+            def _refusal(self) -> str | None:
+                """Why this request is refused, or None. Host stops DNS rebinding. Origin is checked on POST only: that is where a web page
+                you visit could change settings, while a browser (or an extension in it) may add an Origin to a plain page open."""
                 p = outer.port
-                if self.headers.get("Host") not in (f"127.0.0.1:{p}", f"localhost:{p}"):     # DNS rebinding
-                    return False
-                origin = self.headers.get("Origin")
-                if origin is not None and origin not in (f"http://127.0.0.1:{p}", f"http://localhost:{p}"):   # cross-site post
-                    return False
-                return True
+                if self.headers.get("Host") not in (f"127.0.0.1:{p}", f"localhost:{p}"):
+                    return "host"
+                if self.command == "POST" and self.headers.get("Origin") not in (None, f"http://127.0.0.1:{p}", f"http://localhost:{p}"):
+                    return "origin"
+                return None
+
+            def _deny(self, why: str) -> None:
+                log.warning("settings request refused: %s (host=%r origin=%r)", why, self.headers.get("Host"), self.headers.get("Origin"))
+                self._send(403, f"forbidden: {why}", "text/plain")
 
             def _values(self) -> dict:
                 c = outer.cfg
                 return {"server_url": c.server_url, "nickname": c.nickname, "allow_insecure": c.allow_insecure, "deny_apps": list(c.deny_apps)}
 
             def do_GET(self):
-                if not self._allowed():
-                    return self._send(403, "forbidden", "text/plain")
+                if why := self._refusal():
+                    return self._deny(why)
                 if self.path != f"/{outer.secret}":
                     return self._send(404, "not found", "text/plain")
                 self._send(200, render(self._values(), outer.s))
 
             def do_POST(self):
-                if not self._allowed():
-                    return self._send(403, "forbidden", "text/plain")
+                if why := self._refusal():
+                    return self._deny(why)
                 if self.path != f"/{outer.secret}":
                     return self._send(404, "not found", "text/plain")
                 n = self.headers.get("Content-Length", "")
