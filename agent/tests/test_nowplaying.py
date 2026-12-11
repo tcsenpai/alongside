@@ -1,3 +1,4 @@
+import asyncio
 import json
 
 import pytest
@@ -108,8 +109,11 @@ def test_detect_fake_env(monkeypatch):
     assert isinstance(detect(), FakeSource)
 
 
-def test_detect_dispatch_by_platform(monkeypatch):
+def test_detect_dispatch_by_platform(monkeypatch, tmp_path):
     monkeypatch.delenv("CC_SOURCE", raising=False)
+    monkeypatch.delenv("CC_MR_ADAPTER_SCRIPT", raising=False)       # a machine with the adapter installed must not change the result
+    monkeypatch.delenv("CC_MR_ADAPTER_FRAMEWORK", raising=False)
+    monkeypatch.setattr(macos, "ADAPTER_DIR", tmp_path / "missing")
     assert type(detect("linux")).__name__ == "LinuxSource"
     assert type(detect("win32")).__name__ == "WindowsSource"
     with pytest.raises(RuntimeError, match="adapter"):
@@ -125,3 +129,102 @@ def test_agent_strings_cover_all_languages_and_substitute():
         assert {"share", "open", "quit", "on", "off", "consent"} <= s.keys()
         assert "https://x.test" in i18n.t(s, "consent", server="https://x.test") and "{{" not in i18n.t(s, "consent", server="u")
     assert i18n.lang() in ("en", "it", "es")
+
+
+def test_payload_includes_ts():
+    from alongside_agent.privacy import payload
+    assert payload(NowPlayingEvent(title="t", source_app="a", state="playing", ts=123))["ts"] == 123
+
+
+def test_macos_cleared_player_becomes_stop():
+    st = macos.StreamState()
+    playing = st.feed(diff_line({"title": "A", "bundleIdentifier": "b", "playing": True}, diff=False))
+    assert playing.state == "playing"
+    stop = st.feed(diff_line({}, diff=False))                       # empty full payload: the player went away
+    assert stop is not None and stop.state == "stopped" and stop.title is None and stop.source_app == "b"
+    assert st.feed(diff_line({}, diff=False)) is None               # and only once
+
+
+def test_macos_title_removed_by_diff_becomes_stop():
+    st = macos.StreamState()
+    st.feed(diff_line({"title": "A", "bundleIdentifier": "b", "playing": True}, diff=False))
+    stop = st.feed(diff_line({"title": None}))
+    assert stop.state == "stopped" and stop.title is None
+
+
+class _Proc:
+    def __init__(self, lines):
+        self._lines, self.returncode = lines, None
+        self.stdout = self._gen()
+    async def _gen(self):
+        for l in self._lines:
+            yield (l + "\n").encode()
+    def kill(self): self.returncode = -9
+    async def wait(self):
+        self.returncode = self.returncode if self.returncode is not None else 0
+
+
+def _source(tmp_path):
+    script, fw = tmp_path / "a.pl", tmp_path / "fw"
+    script.write_text(""); fw.mkdir()
+    return macos.MacOSSource(str(script), str(fw))
+
+
+async def test_macos_adapter_exit_emits_stop_and_restarts(monkeypatch, tmp_path):
+    procs = iter([_Proc([diff_line({"title": "A", "bundleIdentifier": "b", "playing": True}, diff=False)]),
+                  _Proc([diff_line({"title": "B", "bundleIdentifier": "b", "playing": True}, diff=False)])])
+    async def spawn(*a, **k): return next(procs)
+    sleeps = []
+    async def fake_sleep(d): sleeps.append(d)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    monkeypatch.setattr(macos, "_sleep", fake_sleep)
+    got = []
+    async for ev in _source(tmp_path).events():
+        got.append((ev.title, ev.state))
+        if len(got) == 3:
+            break
+    assert got == [("A", "playing"), (None, "stopped"), ("B", "playing")] and sleeps == [1.0]
+
+
+async def test_macos_restart_backoff_doubles_to_30(monkeypatch, tmp_path):
+    async def spawn(*a, **k): return _Proc([])
+    sleeps = []
+    class Done(Exception): pass
+    async def fake_sleep(d):
+        sleeps.append(d)
+        if len(sleeps) == 7: raise Done
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    monkeypatch.setattr(macos, "_sleep", fake_sleep)
+    with pytest.raises(Done):
+        async for _ in _source(tmp_path).events():
+            pass
+    assert sleeps == [1.0, 2.0, 4.0, 8.0, 16.0, 30.0, 30.0]
+
+
+def _p(app, status, seq, title="t"):
+    return linux.Player(app, {"xesam:title": title}, status, seq=seq)
+
+
+def test_linux_playing_player_beats_a_more_recently_changed_paused_one():
+    players = {"a": _p("spotify", "Playing", 1), "b": _p("vlc", "Paused", 5)}
+    assert linux.select_player(players) == "a"
+
+
+def test_linux_most_recent_wins_among_equals_and_empty():
+    assert linux.select_player({"a": _p("x", "Paused", 1), "b": _p("y", "Paused", 2)}) == "b"
+    assert linux.select_player({"a": _p("x", "Playing", 3), "b": _p("y", "Playing", 2)}) == "a"
+    assert linux.select_player({}) is None
+
+
+def test_linux_next_event_paused_cannot_overwrite_playing_and_exit_emits_stop():
+    players = {"a": _p("spotify", "Playing", 1, "Song"), "b": _p("vlc", "Playing", 2, "Film")}
+    first = linux.next_event(players, None)
+    assert first.title == "Film" and first.source_app == "vlc"
+    players["b"].status, players["b"].seq = "Paused", 3             # vlc pauses: spotify takes over, not the paused one
+    second = linux.next_event(players, first)
+    assert second.title == "Song" and second.state == "playing"
+    assert linux.next_event(players, second) is None                # unchanged: nothing to emit
+    del players["a"]; del players["b"]                              # every player exited
+    stop = linux.next_event(players, second)
+    assert stop.state == "stopped" and stop.title is None and stop.source_app == "spotify"
+    assert linux.next_event(players, stop) is None

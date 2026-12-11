@@ -23,6 +23,7 @@ class NowPlayingEvent:
     duration_sec: float | None = None
     position_sec: float | None = None
     url: str | None = None
+    ts: int | None = None   # epoch ms when observed; stamped by the sender
 
 
 class NowPlayingSource(Protocol):

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Installs the Alongside tray agent as a macOS LaunchAgent (starts at login, restarts only on crash).
-# Usage: install-launchd.sh [server_url]    Remove: install-launchd.sh --uninstall
+# Usage: install-launchd.sh [server_url [--insecure]]    Remove: install-launchd.sh --uninstall
+# --insecure allows plain http:// to a non-local host (saved as allow_insecure; the session token travels unencrypted).
 set -eu
 LABEL=io.alongside.agent
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
@@ -15,8 +16,9 @@ LOGDIR="$HOME/Library/Logs/alongside"; mkdir -p "$LOGDIR" "$HOME/Library/LaunchA
 if [ -n "${1:-}" ]; then
   (cd "$AGENT_DIR" && "$UV" run python -c "
 import sys
-from alongside_agent.config import Config
-c = Config.load(); c.server_url = sys.argv[1]; c.save(); print('server_url =', c.server_url)" "$1")
+from alongside_agent.config import Config, check_server_url
+c = Config.load(); c.server_url = sys.argv[1]; c.allow_insecure = c.allow_insecure or sys.argv[2:] == ['--insecure']
+check_server_url(c.server_url, c.allow_insecure); c.save(); print('server_url =', c.server_url)" "$@")
 fi
 cat > "$PLIST" <<PL
 <?xml version="1.0" encoding="UTF-8"?>

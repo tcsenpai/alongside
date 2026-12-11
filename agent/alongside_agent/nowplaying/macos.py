@@ -5,6 +5,7 @@ entitled, so the adapter loads the framework inside it and streams JSON lines.
 """
 import asyncio
 import json
+import logging
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,6 +13,9 @@ from typing import AsyncIterator
 
 from .base import NowPlayingEvent, classify
 
+log = logging.getLogger("alongside.macos")
+_sleep = asyncio.sleep   # indirection so tests can run the backoff without waiting
+BACKOFF_MIN, BACKOFF_MAX = 1.0, 30.0
 PERL = "/usr/bin/perl"
 ADAPTER_DIR = Path.home() / "Library" / "Application Support" / "alongside" / "mediaremote-adapter"
 
@@ -46,6 +50,8 @@ class StreamState:
 
     def __init__(self) -> None:
         self.state: dict = {}
+        self._had_title = False
+        self._app = ""
 
     def feed(self, line: str, now: datetime | None = None) -> NowPlayingEvent | None:
         try:
@@ -65,7 +71,14 @@ class StreamState:
                     self.state[k] = v
         else:
             self.state = dict(payload)
-        return to_event(self.state, now)
+        ev = to_event(self.state, now)
+        if ev and ev.title:
+            self._had_title, self._app = True, ev.source_app
+            return ev
+        if self._had_title:      # the player was cleared: must reach the sender as a stop, not vanish
+            self._had_title = False
+            return NowPlayingEvent(title=None, source_app=self._app, state="stopped")
+        return ev
 
 
 def parse_adapter_line(line: str) -> NowPlayingEvent | None:
@@ -82,18 +95,32 @@ class MacOSSource:
                                "(or set CC_MR_ADAPTER_SCRIPT and CC_MR_ADAPTER_FRAMEWORK)")
 
     async def events(self) -> AsyncIterator[NowPlayingEvent]:
-        proc = await asyncio.create_subprocess_exec(
-            PERL, self._script, self._framework, "stream",
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
-        )
-        try:
-            assert proc.stdout
-            state = StreamState()
-            async for raw in proc.stdout:
-                ev = state.feed(raw.decode("utf-8", "replace"))
-                if ev:
-                    yield ev
-        finally:  # never leave the child behind
-            if proc.returncode is None:
-                proc.kill()
-            await proc.wait()
+        """Never ends on its own: a dead adapter yields a stop, then is restarted with backoff."""
+        delay = BACKOFF_MIN
+        while True:
+            got = False
+            proc = None
+            try:
+                proc = await asyncio.create_subprocess_exec(
+                    PERL, self._script, self._framework, "stream",
+                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+                )
+                assert proc.stdout
+                state = StreamState()
+                async for raw in proc.stdout:
+                    ev = state.feed(raw.decode("utf-8", "replace"))
+                    if ev:
+                        got, delay = True, BACKOFF_MIN
+                        yield ev
+            except OSError as e:
+                log.warning("cannot start adapter: %s", e)
+            finally:  # never leave the child behind
+                if proc and proc.returncode is None:
+                    proc.kill()
+                if proc:
+                    await proc.wait()
+            log.warning("adapter exited, restarting in %.0fs", delay)
+            if got:
+                yield NowPlayingEvent(title=None, source_app="", state="stopped")
+            await _sleep(delay)
+            delay = min(delay * 2, BACKOFF_MAX)

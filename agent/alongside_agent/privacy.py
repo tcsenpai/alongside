@@ -2,7 +2,7 @@
 from .config import Config
 from .nowplaying import NowPlayingEvent
 
-_FIELDS = ("title", "artist", "album", "source_app", "kind", "state", "duration_sec", "position_sec")
+_FIELDS = ("title", "artist", "album", "source_app", "kind", "state", "duration_sec", "position_sec", "ts")
 
 
 def should_share(cfg: Config, ev: NowPlayingEvent) -> bool:

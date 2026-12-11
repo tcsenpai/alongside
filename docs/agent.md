@@ -21,4 +21,19 @@ Uses the system media transport controls. Implemented but not yet tested on real
 
 ## Config
 `agent.json` in your OS config folder (macOS `~/Library/Application Support/alongside/`, Linux `~/.config/alongside/`, Windows `%APPDATA%\alongside\`):
-`server_url`, `nickname`, `deny_apps` (list of app id fragments that are never shared).
+`server_url`, `nickname`, `deny_apps` (list of app id fragments that are never shared), `allow_insecure`, and `tokens` (written by the agent: one session token per server origin, never sent to any other origin; an old single `token` is migrated to the current `server_url` on first load). The file is written atomically with mode 0600. An unreadable file is moved to `agent.json.bad` and defaults are used.
+
+### Plain http
+The agent refuses `http://` for any host except `localhost`/loopback, because the session token travels in every request. For a server on a private network without TLS, opt in explicitly:
+```sh
+uv run python -m alongside_agent --server http://192.168.1.5:8000 --insecure --consent
+scripts/install-launchd.sh http://192.168.1.5:8000 --insecure     # macOS login item
+```
+This sets `allow_insecure: true` in the config; the token is then readable by anyone on that network.
+
+### Behaviour notes
+- Each event sent carries `ts` (epoch milliseconds, when it was observed) so the server can drop stale ones. The periodic heartbeat advances the position only while playing.
+- Quit (and a stopped source) sends a "stopped" event built from the last thing actually shared, retried up to 3 times.
+- macOS: if the adapter process dies, the agent leaves the room, then restarts it (1 s, doubling to 30 s) and logs it.
+- Linux: with several MPRIS players, the one playing wins, else the most recently changed; players that start or exit later are picked up (D-Bus wiring untested outside Linux).
+- If sharing was left on, the tray says "Sharing is on" at startup. If the source stops for good, the tray switches sharing off.

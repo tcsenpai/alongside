@@ -1,4 +1,6 @@
+import asyncio
 import json
+import threading
 
 import httpx
 import pytest
@@ -7,7 +9,8 @@ from alongside_agent.config import Config
 from alongside_agent.nowplaying import NowPlayingEvent
 from alongside_agent.nowplaying.fake import FakeSource
 from alongside_agent.privacy import payload, should_share
-from alongside_agent.sender import run
+from alongside_agent import sender
+from alongside_agent.sender import request_stop, run
 
 
 def ev(title="Dune", app="net.imput.helium", state="playing", **kw):
@@ -15,7 +18,7 @@ def ev(title="Dune", app="net.imput.helium", state="playing", **kw):
 
 
 def cfg(**kw):
-    return Config(consented=True, sharing=True, token="tok", **kw)
+    return Config(consented=True, sharing=True, tokens={"http://localhost": "tok"}, **kw)
 
 
 @pytest.mark.parametrize("c,e,expected", [
@@ -38,15 +41,30 @@ def test_payload_allowlist_excludes_url_and_none():
 
 
 class Recorder:
-    def __init__(self, status=200): self.calls, self.status = [], status
+    def __init__(self, status=200):
+        self.calls, self.status, self.bodies, self.fail_stops = [], status, [], 0
     def __call__(self, request: httpx.Request):
-        self.calls.append((request.url.path, request.headers.get("authorization"), json.loads(request.content or b"{}")))
+        self.bodies.append(request.content.decode())
+        body = json.loads(request.content or b"{}")
+        self.calls.append((request.url.path, request.headers.get("authorization"), body))
         if request.url.path == "/api/session":
             return httpx.Response(200, json={"userId": 1, "token": "newtok"})
+        if body.get("state") == "stopped" and self.fail_stops > 0:
+            self.fail_stops -= 1
+            return httpx.Response(503)
         return httpx.Response(self.status, json={"room": None})
 
 
-def client(rec): return httpx.AsyncClient(base_url="http://t", transport=httpx.MockTransport(rec))
+def nowplaying(rec): return [c[2] for c in rec.calls if c[0] == "/api/nowplaying"]
+
+
+@pytest.fixture(autouse=True)
+def _isolate(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path)); monkeypatch.setattr("sys.platform", "linux")
+    monkeypatch.setattr(sender, "STOP_BACKOFF", 0)
+
+
+def client(rec, base="http://localhost"): return httpx.AsyncClient(base_url=base, transport=httpx.MockTransport(rec))
 
 
 async def test_posts_events_then_leaves_with_stopped(tmp_path, monkeypatch):
@@ -78,6 +96,8 @@ async def test_pause_mid_stream_sends_stopped(tmp_path, monkeypatch):
     await run(S(), c, client(rec))
     states = [p[2]["state"] for p in rec.calls if p[0] == "/api/nowplaying"]
     assert states == ["playing", "stopped"]
+    stop = [p[2] for p in rec.calls if p[0] == "/api/nowplaying"][-1]
+    assert stop["title"] == "A" and stop["state"] == "stopped"      # the stop is built from what was shared
 
 
 async def test_creates_session_when_no_token_and_survives_server_errors(tmp_path, monkeypatch):
@@ -85,7 +105,7 @@ async def test_creates_session_when_no_token_and_survives_server_errors(tmp_path
     rec = Recorder(status=500)
     c = Config(consented=True, sharing=True, nickname="ana")
     await run(FakeSource([ev("A")]), c, client(rec))      # must not raise
-    assert c.token == "newtok" and rec.calls[0][0] == "/api/session"
+    assert c.token_for("http://localhost") == "newtok" and rec.calls[0][0] == "/api/session"
 
 
 async def test_wake_applies_tray_toggle_immediately(tmp_path, monkeypatch):
@@ -109,3 +129,167 @@ async def test_wake_applies_tray_toggle_immediately(tmp_path, monkeypatch):
     await asyncio.gather(run(S(), c, client(rec), heartbeat=60, wake=wake), user())
     states = [p[2]["state"] for p in rec.calls if p[0] == "/api/nowplaying"]
     assert states[:3] == ["playing", "stopped", "playing"]       # left on pause, came back on resume, long before any heartbeat
+
+
+async def test_stop_never_carries_data_from_a_denied_event():
+    rec, c = Recorder(), cfg(deny_apps=["private"])
+    secret = ev("SECRET-TITLE", app="com.private.app", artist="SECRET-ARTIST")
+    await run(FakeSource([ev("A", artist="ArtistA"), secret]), c, client(rec))
+    posts = nowplaying(rec)
+    assert [p["state"] for p in posts] == ["playing", "stopped"]
+    assert posts[-1]["title"] == "A" and posts[-1]["artist"] == "ArtistA" and posts[-1]["source_app"] == "net.imput.helium"
+    assert not any(w in b for b in rec.bodies for w in ("SECRET", "com.private"))
+
+
+async def test_stop_never_carries_data_from_unconsented_pause():
+    rec, c = Recorder(), cfg()
+
+    async def script():
+        yield ev("A")
+        c.sharing = False
+        yield ev("PRIVATE-TITLE", artist="PRIVATE-ARTIST")
+    class S:
+        def events(self): return script()
+    await run(S(), c, client(rec))
+    assert not any("PRIVATE" in b for b in rec.bodies)
+
+
+async def test_token_not_sent_to_a_different_origin():
+    rec = Recorder()
+    c = Config(consented=True, sharing=True, server_url="https://old.example", tokens={"https://old.example": "oldtok"})
+    c.server_url = "https://new.example"      # user points the agent elsewhere
+    await run(FakeSource([ev("A")]), c, client(rec, "https://new.example"))
+    assert all(call[1] != "Bearer oldtok" for call in rec.calls)
+    assert rec.calls[0][0] == "/api/session" and c.token_for("https://new.example") == "newtok"
+    assert c.token_for("https://old.example") == "oldtok"            # kept for when it comes back
+
+
+async def test_plain_http_to_remote_host_refused_unless_insecure():
+    rec = Recorder()
+    with pytest.raises(ValueError, match="insecure"):
+        await run(FakeSource([ev("A")]), cfg(), client(rec, "http://192.168.1.5:8000"))
+    assert rec.calls == []
+    c = cfg(allow_insecure=True); c.tokens["http://192.168.1.5:8000"] = "t"
+    await run(FakeSource([ev("A")]), c, client(rec, "http://192.168.1.5:8000"))
+    assert rec.calls
+
+
+@pytest.mark.parametrize("host", ["http://localhost:8000", "http://127.0.0.1:9", "http://[::1]:8000", "https://remote.example"])
+async def test_loopback_and_https_allowed(host):
+    rec = Recorder()
+    await run(FakeSource([ev("A")]), Config(consented=True, sharing=True), client(rec, host))
+    assert rec.calls
+
+
+async def test_every_post_has_increasing_int_ms_ts(monkeypatch):
+    clock = iter(range(1_000, 2_000))
+    monkeypatch.setattr(sender, "now_ms", lambda: next(clock))
+    rec = Recorder()
+    await run(FakeSource([ev("A"), ev("B")]), cfg(), client(rec))
+    ts = [p["ts"] for p in nowplaying(rec)]
+    assert len(ts) == 3 and all(isinstance(t, int) for t in ts) and ts == sorted(set(ts))   # the stop gets its own fresh ts
+
+
+async def test_stop_retries_then_succeeds():
+    rec = Recorder(); rec.fail_stops = 2
+    await run(FakeSource([ev("A")]), cfg(), client(rec))
+    assert [p["state"] for p in nowplaying(rec)] == ["playing", "stopped", "stopped", "stopped"]
+
+
+async def test_stop_gives_up_after_three_tries_and_is_retried_on_next_pass():
+    rec, c, wake, gate = Recorder(), cfg(), asyncio.Event(), asyncio.Event()
+    rec.fail_stops = 3
+
+    async def script():
+        yield ev("A")
+        await gate.wait()
+    class S:
+        def events(self): return script()
+
+    async def user():
+        await asyncio.sleep(0.1)
+        c.sharing = False; wake.set()      # first leave: 3 failures, server still thinks we are live
+        await asyncio.sleep(0.2)
+        wake.set()                         # next pass must try again (posted_live was not cleared)
+        await asyncio.sleep(0.2)
+        gate.set()
+    await asyncio.gather(run(S(), c, client(rec), heartbeat=60, wake=wake), user())
+    assert [p["state"] for p in nowplaying(rec)] == ["playing", "stopped", "stopped", "stopped", "stopped"]
+
+
+async def test_source_crash_still_leaves():
+    rec = Recorder()
+
+    async def script():
+        yield ev("A")
+        raise RuntimeError("adapter died")
+    class S:
+        def events(self): return script()
+    with pytest.raises(RuntimeError):
+        await run(S(), cfg(), client(rec))
+    assert [p["state"] for p in nowplaying(rec)] == ["playing", "stopped"]
+
+
+async def test_heartbeat_advances_position_only_while_playing():
+    rec, gate = Recorder(), asyncio.Event()
+
+    async def script():
+        yield ev("A", position_sec=10.0, duration_sec=10.2)
+        await gate.wait()
+    class S:
+        def events(self): return script()
+
+    async def stop_later():
+        await asyncio.sleep(0.5); gate.set()
+    await asyncio.gather(run(S(), cfg(), client(rec), heartbeat=0.15), stop_later())
+    pos = [p["position_sec"] for p in nowplaying(rec) if p["state"] == "playing"]
+    assert len(pos) >= 3 and pos[1] > pos[0] and max(pos) <= 10.2      # moves, clamped to duration
+    ts = [p["ts"] for p in nowplaying(rec)]
+    assert ts == sorted(ts) and len(set(ts)) == len(ts)
+
+
+async def test_heartbeat_keeps_paused_position_frozen():
+    rec, gate = Recorder(), asyncio.Event()
+
+    async def script():
+        yield ev("A", state="paused", position_sec=10.0)
+        await gate.wait()
+    class S:
+        def events(self): return script()
+
+    async def stop_later():
+        await asyncio.sleep(0.4); gate.set()
+    await asyncio.gather(run(S(), cfg(), client(rec), heartbeat=0.1), stop_later())
+    pos = [p["position_sec"] for p in nowplaying(rec) if p["state"] == "paused"]
+    assert len(pos) >= 3 and set(pos) == {10.0}
+
+
+async def test_shutdown_leaves_and_cleans_source_before_loop_stops():
+    """Tray Quit path: another thread asks the running loop to stop; stop must be posted and the source closed."""
+    rec, closed, started = Recorder(), threading.Event(), threading.Event()
+
+    async def script():
+        try:
+            yield ev("A")
+            started.set()
+            await asyncio.Event().wait()           # the real source blocks reading the adapter
+        finally:
+            closed.set()                           # stands in for killing the perl child
+    class S:
+        def events(self): return script()
+
+    loop = asyncio.new_event_loop()
+    stop, done = asyncio.Event(), threading.Event()
+
+    def runner():
+        asyncio.set_event_loop(loop)
+        try:
+            loop.run_until_complete(run(S(), cfg(), client(rec), stop=stop))
+        finally:
+            done.set()
+    t = threading.Thread(target=runner, daemon=True); t.start()
+    assert await asyncio.to_thread(started.wait, 3)
+    assert await asyncio.to_thread(request_stop, loop, stop, done, 3.0)
+    t.join(3)
+    assert closed.is_set() and [p["state"] for p in nowplaying(rec)] == ["playing", "stopped"]
+    loop.close()

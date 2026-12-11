@@ -3,6 +3,7 @@ import asyncio
 import logging
 import threading
 import webbrowser
+from types import SimpleNamespace
 
 import pystray
 from PIL import Image, ImageDraw
@@ -10,7 +11,7 @@ from PIL import Image, ImageDraw
 from . import i18n
 from .config import Config
 from .nowplaying import detect
-from .sender import run
+from .sender import request_stop, run
 
 log = logging.getLogger("alongside.tray")
 _ICONS: dict[bool, Image.Image] = {}
@@ -24,11 +25,17 @@ def icon_image(on: bool) -> Image.Image:
     return _ICONS[on]
 
 
+def startup_notice(cfg: Config, s: dict) -> str | None:
+    """Persisted consent resumes sharing on launch: say so out loud instead of silently."""
+    return s["on"] if cfg.sharing else None
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
     cfg, s = Config.load(), i18n.load()
     loop = asyncio.new_event_loop()
-    wake = asyncio.Event()
+    wake, stop, done = asyncio.Event(), asyncio.Event(), threading.Event()
+    h = SimpleNamespace(quitting=False)
 
     def toggle(icon: pystray.Icon, _item) -> None:
         cfg.sharing = not cfg.sharing
@@ -40,27 +47,40 @@ def main() -> None:
         icon.title = s["on"] if cfg.sharing else s["off"]
         loop.call_soon_threadsafe(wake.set)
 
-    def runner() -> None:
+    def runner(icon: pystray.Icon) -> None:
         asyncio.set_event_loop(loop)
-        wake_ev = wake
         try:
-            loop.run_until_complete(run(detect(), cfg, wake=wake_ev))
+            loop.run_until_complete(run(detect(), cfg, wake=wake, stop=stop))
         except Exception:   # surface source errors (e.g. adapter missing) instead of dying silently
             log.exception("now-playing source stopped")
+        finally:
+            done.set()
+        if not h.quitting:   # source gone for good: don't keep claiming we are sharing
+            cfg.sharing = False
+            cfg.save()
+            icon.icon, icon.title = icon_image(False), s["off"]
+
+    def quit_(icon: pystray.Icon, _item) -> None:
+        h.quitting = True
+        if not request_stop(loop, stop, done):   # leave + child cleanup BEFORE the loop dies
+            log.warning("sender did not stop within 3s")
+        icon.stop()
 
     menu = pystray.Menu(
         pystray.MenuItem(lambda _i: s["share"], toggle, checked=lambda _i: cfg.sharing),
         pystray.MenuItem(s["open"], lambda _i, _m: webbrowser.open(cfg.server_url)),
-        pystray.MenuItem(s["quit"], lambda icon, _m: icon.stop()),
+        pystray.MenuItem(s["quit"], quit_),
     )
     icon = pystray.Icon("alongside", icon_image(cfg.sharing), s["on"] if cfg.sharing else s["off"], menu)
 
     def setup(icon: pystray.Icon) -> None:
         icon.visible = True
-        threading.Thread(target=runner, daemon=True, name="sender").start()
+        if msg := startup_notice(cfg, s):
+            icon.notify(msg)
+        threading.Thread(target=runner, args=(icon,), daemon=True, name="sender").start()
 
     icon.run(setup=setup)       # blocks until Quit
-    loop.call_soon_threadsafe(loop.stop)
+    request_stop(loop, stop, done)    # icon.stop() from anywhere else (signal, setup error) still leaves cleanly
 
 
 if __name__ == "__main__":
