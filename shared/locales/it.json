@@ -16,7 +16,12 @@
     "emptyHint": "Installa l'agent desktop e avvia qualcosa: la tua stanza compare qui da sola.",
     "watching_one": "{{count}} persona qui",
     "watching_other": "{{count}} persone qui",
-    "search": "Cerca una stanza"
+    "search": "Cerca una stanza",
+    "live": "in corso",
+    "emptyAction": "Scarica l'agent",
+    "searchEmpty": "Nessuna stanza corrisponde alla ricerca.",
+    "pick": "Scegli una stanza per entrare in chat.",
+    "pickHint": "Le stanze a sinistra sono attive adesso."
   },
   "room": {
     "empty": "Ancora nessun messaggio. Di' qualcosa.",
@@ -26,11 +31,18 @@
     "spoilerReveal": "Spoiler: tocca per mostrare",
     "back": "Indietro",
     "notFound": "Questa stanza non esiste (ancora).",
-    "offline": "Riconnessione…"
+    "offline": "Riconnessione…",
+    "jump": "Nuovi messaggi",
+    "spoilerOn": "Il prossimo messaggio sarà nascosto",
+    "atTime": "al minuto {{time}} della loro riproduzione",
+    "here_one": "{{count}} presente",
+    "here_other": "{{count}} presenti",
+    "limit": "{{left}} rimasti"
   },
   "errors": {
     "rate_limited": "Vai un po' più piano.",
-    "invalid_text": "I messaggi devono avere da 1 a 500 caratteri."
+    "invalid_text": "I messaggi devono avere da 1 a 500 caratteri.",
+    "session": "Connessione non riuscita. Riprova."
   },
   "kind": {
     "video": "Video",
@@ -48,5 +60,11 @@
     "on": "Condivisione attiva",
     "off": "Condivisione disattivata",
     "consent": "Condivisione attiva: titolo e artista di ciò che riproduci vengono inviati a {{server}}. Puoi disattivarla in qualsiasi momento da questo menu."
+  },
+  "welcome": {
+    "s1": "Installa il piccolo agent desktop.",
+    "s2": "Riproduci un film, un episodio o un brano.",
+    "s3": "Finisci in una stanza con tutti quelli sullo stesso titolo.",
+    "privacy": "La condivisione è spenta finché non la accendi, e viene inviato solo il titolo."
   }
 }

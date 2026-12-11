@@ -1,62 +1,92 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Session, createSession, loadSession, saveSession } from "./api";
+import { Mark, Wordmark } from "./Brand";
+import { DOCS_URL } from "./config";
 import { LANGS } from "./i18n";
 import Lobby from "./Lobby";
 import RoomView from "./RoomView";
 import { roomPath, useRoute } from "./route";
 
+const input = "w-full rounded-lg bg-ink-900 border border-ink-700 px-3 py-2.5 outline-none focus:border-brand placeholder:text-ink-500";
+
+function Steps() {
+  const { t } = useTranslation();
+  return (
+    <ol className="space-y-3 text-sm text-ink-200">
+      {(["s1", "s2", "s3"] as const).map((k, i) => (
+        <li key={k} className="flex gap-3 items-start">
+          <span className="mt-0.5 grid place-items-center size-5 shrink-0 rounded-full bg-ink-800 text-xs text-ink-400 tabular-nums">{i + 1}</span>
+          {t(`welcome.${k}`)}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function NicknameGate({ onDone }: { onDone: (s: Session) => void }) {
   const { t } = useTranslation();
-  const [name, setName] = useState(""); const [busy, setBusy] = useState(false);
+  const [name, setName] = useState(""); const [busy, setBusy] = useState(false); const [failed, setFailed] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); const n = name.trim(); if (!n || busy) return;
-    setBusy(true);
-    try { const s = await createSession(n); saveSession(s); onDone(s); } finally { setBusy(false); }
+    setBusy(true); setFailed(false);
+    try { const s = await createSession(n); saveSession(s); onDone(s); } catch { setFailed(true); } finally { setBusy(false); }
   };
   return (
-    <main className="h-full grid place-items-center p-6 text-zinc-100">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4">
-        <h1 className="text-3xl font-semibold tracking-tight">{t("app.name")}</h1>
-        <p className="text-zinc-400">{t("app.tagline")}</p>
-        <div className="pt-4 space-y-2">
+    <main className="h-full overflow-y-auto grid place-items-center p-6">
+      <div className="w-full max-w-sm space-y-8">
+        <div className="space-y-3"><Wordmark size={40} /><p className="text-lg text-ink-200">{t("app.tagline")}</p></div>
+        <Steps />
+        <form onSubmit={submit} className="space-y-3">
           <label htmlFor="nick" className="block text-sm font-medium">{t("nickname.title")}</label>
-          <input id="nick" autoFocus maxLength={24} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("nickname.placeholder")}
-            className="w-full rounded-md bg-zinc-900 border border-zinc-800 px-3 py-2 outline-none focus:border-amber-500" />
-          <p className="text-xs text-zinc-500">{t("nickname.hint")}</p>
-        </div>
-        <button disabled={!name.trim() || busy} className="w-full rounded-md bg-amber-500 text-zinc-950 font-medium py-2 disabled:opacity-40">{t("nickname.join")}</button>
-      </form>
+          <input id="nick" autoFocus autoComplete="nickname" maxLength={24} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("nickname.placeholder")} className={input} />
+          <p className="text-xs text-ink-500">{t("nickname.hint")}</p>
+          {failed && <p role="alert" className="text-sm text-brand">{t("errors.session")}</p>}
+          <button disabled={!name.trim() || busy} className="w-full min-h-11 rounded-lg bg-brand text-brand-ink font-semibold hover:brightness-110 transition disabled:opacity-40 cursor-pointer disabled:cursor-default">{t("nickname.join")}</button>
+        </form>
+        <p className="text-xs text-ink-500">{t("welcome.privacy")}</p>
+      </div>
     </main>
+  );
+}
+
+function EmptyPane({ hasRooms }: { hasRooms: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <div className="m-auto text-center px-6 max-w-sm space-y-4">
+      <div className="inline-grid place-items-center size-14 rounded-2xl bg-ink-900"><Mark size={32} /></div>
+      <p className="text-ink-100">{t(hasRooms ? "lobby.pick" : "lobby.empty")}</p>
+      <p className="text-sm text-ink-400">{t(hasRooms ? "lobby.pickHint" : "lobby.emptyHint")}</p>
+      {!hasRooms && <a href={DOCS_URL} target="_blank" rel="noreferrer" className="inline-block rounded-lg border border-ink-700 px-4 py-2 text-sm hover:border-brand transition">{t("lobby.emptyAction")}</a>}
+    </div>
   );
 }
 
 export default function App() {
   const { t, i18n } = useTranslation();
   const [session, setSession] = useState(loadSession);
-  const [roomKey, go] = useRoute();
-  useEffect(() => { document.title = t("app.name"); }, [t, i18n.language]);
+  const [roomKey, go] = useRoute(); const [count, setCount] = useState(0);
+  useEffect(() => { if (!roomKey) document.title = t("app.name"); }, [t, i18n.language, roomKey]);
   if (!session) return <NicknameGate onDone={setSession} />;
 
   return (
-    <div className="h-full flex text-zinc-100">
-      <aside className={`${roomKey ? "hidden md:flex" : "flex"} w-full md:w-80 shrink-0 flex-col border-r border-zinc-900 bg-zinc-950`}>
-        <header className="flex items-center justify-between px-4 h-14 border-b border-zinc-900">
-          <span className="font-semibold">{t("app.name")}</span>
+    <div className="h-full flex">
+      <aside className={`${roomKey ? "hidden md:flex" : "flex"} w-full md:w-80 shrink-0 flex-col border-r border-ink-800 bg-ink-950`}>
+        <header className="flex items-center justify-between px-4 h-14 border-b border-ink-800">
+          <button onClick={() => go(null)} aria-label={t("app.name")} className="cursor-pointer"><Wordmark size={26} /></button>
           <select aria-label={t("language.label")} value={i18n.language} onChange={(e) => i18n.changeLanguage(e.target.value)}
-            className="bg-zinc-900 text-sm rounded px-2 py-1 border border-zinc-800">
+            className="bg-ink-900 text-sm rounded-md px-2 py-1.5 border border-ink-700 cursor-pointer">
             {Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </header>
-        <Lobby active={roomKey} onOpen={(k) => go(roomPath(k))} />
-        <footer className="px-4 h-12 flex items-center justify-between border-t border-zinc-900 text-sm text-zinc-400">
-          <span className="truncate">{session.nickname}</span>
-          <button className="hover:text-zinc-100" onClick={() => { saveSession(null); setSession(null); go(null); }}>{t("nickname.change")}</button>
+        <Lobby active={roomKey} onOpen={(k) => go(roomPath(k))} onCount={setCount} />
+        <footer className="px-4 h-14 flex items-center justify-between border-t border-ink-800 text-sm text-ink-400">
+          <span className="flex items-center gap-2 min-w-0"><span className="size-2 rounded-full bg-brand shrink-0" /><span className="truncate">{session.nickname}</span></span>
+          <button className="px-2 py-2 -mr-2 hover:text-ink-100 cursor-pointer" onClick={() => { saveSession(null); setSession(null); go(null); }}>{t("nickname.change")}</button>
         </footer>
       </aside>
-      <main className={`${roomKey ? "flex" : "hidden md:flex"} flex-1 min-w-0 flex-col bg-zinc-950`}>
-        {roomKey ? <RoomView key={roomKey} roomKey={roomKey} session={session} onBack={() => go(null)} />
-          : <div className="m-auto text-center px-6 text-zinc-500 max-w-sm"><p className="text-zinc-300">{t("lobby.empty")}</p><p className="mt-2 text-sm">{t("lobby.emptyHint")}</p></div>}
+      <main className={`${roomKey ? "flex" : "hidden md:flex"} flex-1 min-w-0 flex-col bg-ink-950`}>
+        {roomKey ? <RoomView key={roomKey} roomKey={roomKey} session={session} onBack={() => go(null)} /> : <EmptyPane hasRooms={count > 0} />}
       </main>
     </div>
   );

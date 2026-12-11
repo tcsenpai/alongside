@@ -16,7 +16,12 @@
     "emptyHint": "Instala el agente de escritorio y reproduce algo: tu sala aparece aquí sola.",
     "watching_one": "{{count}} persona aquí",
     "watching_other": "{{count}} personas aquí",
-    "search": "Buscar una sala"
+    "search": "Buscar una sala",
+    "live": "en directo",
+    "emptyAction": "Obtener el agente",
+    "searchEmpty": "Ninguna sala coincide con la búsqueda.",
+    "pick": "Elige una sala para unirte al chat.",
+    "pickHint": "Las salas de la izquierda están activas ahora."
   },
   "room": {
     "empty": "Aún no hay mensajes. Di algo.",
@@ -26,11 +31,18 @@
     "spoilerReveal": "Spoiler: toca para ver",
     "back": "Atrás",
     "notFound": "Esta sala no existe (todavía).",
-    "offline": "Reconectando…"
+    "offline": "Reconectando…",
+    "jump": "Mensajes nuevos",
+    "spoilerOn": "El próximo mensaje se ocultará",
+    "atTime": "en el minuto {{time}} de su reproducción",
+    "here_one": "{{count}} presente",
+    "here_other": "{{count}} presentes",
+    "limit": "quedan {{left}}"
   },
   "errors": {
     "rate_limited": "Más despacio, por favor.",
-    "invalid_text": "Los mensajes deben tener de 1 a 500 caracteres."
+    "invalid_text": "Los mensajes deben tener de 1 a 500 caracteres.",
+    "session": "No se pudo conectar. Inténtalo de nuevo."
   },
   "kind": {
     "video": "Vídeo",
@@ -48,5 +60,11 @@
     "on": "Compartir está activado",
     "off": "Compartir está desactivado",
     "consent": "Compartir activado: el título y el artista de lo que reproduces se envían a {{server}}. Puedes desactivarlo cuando quieras desde este menú."
+  },
+  "welcome": {
+    "s1": "Instala el pequeño agente de escritorio.",
+    "s2": "Reproduce una película, un episodio o una canción.",
+    "s3": "Entras en una sala con todos los que están con lo mismo.",
+    "privacy": "Compartir está apagado hasta que lo actives, y solo se envía el título."
   }
 }

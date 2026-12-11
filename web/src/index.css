@@ -1,3 +1,28 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Surfaces and text (blue-black, not neutral gray: a calmer night-time feel) */
+  --color-ink-950: #0a0a0e;
+  --color-ink-900: #111117;
+  --color-ink-800: #1b1b24;
+  --color-ink-700: #2a2a36;
+  --color-ink-500: #6f6f82;
+  --color-ink-400: #9494a6;
+  --color-ink-200: #d6d6e0;
+  --color-ink-100: #f0f0f6;
+  /* Brand: two people side by side. Amber is you, lilac is everyone else. */
+  --color-brand: #f5a524;
+  --color-brand-ink: #1a1203;
+  --color-mate: #9d9cf6;
+  --color-live: #4ade80;
+}
+
 html, body, #root { height: 100%; }
-body { margin: 0; overflow: hidden; }
+body { margin: 0; overflow: hidden; background: var(--color-ink-950); color: var(--color-ink-100); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: 6px; }
+@keyframes pulse-dot { 0%, 100% { opacity: 1 } 50% { opacity: .35 } }
+@keyframes rise { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } }
+.live-dot { animation: pulse-dot 2.4s ease-in-out infinite; }
+.rise { animation: rise .18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .live-dot, .rise { animation: none; } * { scroll-behavior: auto !important; transition: none !important; } }

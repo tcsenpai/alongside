@@ -3,45 +3,95 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Alongside</title>
+<meta name="description" content="Watch alone. Talk together. Rooms for people watching or listening to the same thing right now.">
+<meta name="theme-color" content="#0a0a0e">
+<meta property="og:title" content="Alongside"><meta property="og:description" content="Watch alone. Talk together.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <style>
-:root{--bg:#09090b;--fg:#f4f4f5;--mut:#a1a1aa;--line:#18181b;--acc:#f59e0b}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
-main{max-width:760px;margin:0 auto;padding:24px}
-header{display:flex;justify-content:space-between;align-items:center;padding:8px 0 40px}
-select{background:#18181b;color:var(--fg);border:1px solid #27272a;border-radius:6px;padding:4px 8px}
-h1{font-size:44px;line-height:1.1;margin:0 0 12px;letter-spacing:-.02em}
-.lead{color:var(--mut);font-size:19px;max-width:560px}
-.cta{display:flex;gap:12px;margin:28px 0 56px;flex-wrap:wrap}
-a.btn{background:var(--acc);color:#09090b;font-weight:600;text-decoration:none;padding:10px 18px;border-radius:6px}
-a.btn.alt{background:transparent;color:var(--fg);border:1px solid #27272a}
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:48px}
-.step{border:1px solid var(--line);border-radius:8px;padding:16px}.step b{color:var(--acc)}
-h2{font-size:20px;margin:32px 0 8px}p,li{color:var(--mut)}
-footer{border-top:1px solid var(--line);margin-top:48px;padding:20px 0;color:var(--mut);font-size:14px}
-a{color:var(--acc)}
+@font-face{font-family:"Inter Variable";src:url(fonts/inter-latin.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--bg:#0a0a0e;--s1:#111117;--s2:#1b1b24;--line:#2a2a36;--fg:#f0f0f6;--fg2:#d6d6e0;--mut:#9494a6;--brand:#f5a524;--mate:#9d9cf6;--live:#4ade80}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 "Inter Variable",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--brand)}:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:6px}
+main{max-width:960px;margin:0 auto;padding:0 24px}
+header{display:flex;justify-content:space-between;align-items:center;padding:20px 0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:20px;letter-spacing:-.01em;color:var(--fg);text-decoration:none}
+.nav{display:flex;gap:16px;align-items:center;font-size:14px}.nav a{color:var(--mut);text-decoration:none}.nav a:hover{color:var(--fg)}
+select{background:var(--s1);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit;font-size:14px;cursor:pointer}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center;padding:56px 0 72px}
+h1{font-size:clamp(36px,6vw,56px);line-height:1.05;letter-spacing:-.03em;margin:0 0 16px;font-weight:700}
+h1 em{font-style:normal;color:var(--brand)}
+.lead{color:var(--fg2);font-size:18px;margin:0 0 28px;max-width:30em}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:10px;font-weight:600;text-decoration:none;transition:filter .15s,border-color .15s}
+.btn.p{background:var(--brand);color:#1a1203}.btn.p:hover{filter:brightness(1.1)}
+.btn.s{border:1px solid var(--line);color:var(--fg)}.btn.s:hover{border-color:var(--brand)}
+.room{background:var(--s1);border:1px solid var(--line);border-radius:16px;overflow:hidden;font-size:14px;box-shadow:0 20px 60px -20px rgba(245,165,36,.15)}
+.rh{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.ic{display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:var(--s2);color:var(--mut)}
+.rh b{display:block;font-weight:500}.rh small{color:var(--mut);font-size:12px}
+.msgs{padding:14px 16px;display:grid;gap:12px;min-height:210px}
+.m span{font-weight:500}.m i{font-style:normal;color:#6f6f82;font-size:12px;margin-left:8px}.m p{margin:2px 0 0;color:var(--fg)}
+.sp{background:#2a2a36;color:transparent;border-radius:4px;padding:0 4px;user-select:none}
+.live{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--live);margin-right:6px}
+h2{font-size:24px;letter-spacing:-.02em;margin:0 0 24px}
+.steps,.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-bottom:72px}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--s2);color:var(--mut);font-size:13px;margin-bottom:12px}
+.card h3{margin:0 0 6px;font-size:16px}.card p{margin:0;color:var(--mut);font-size:15px}
+footer{border-top:1px solid var(--line);padding:24px 0 40px;color:var(--mut);font-size:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+footer a{color:var(--mut)}
+@media(max-width:760px){.hero{grid-template-columns:1fr;gap:32px;padding-top:24px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body><main>
-<header><strong>Alongside</strong>
-<select id="lang" aria-label="Language"><option value="en">English</option><option value="it">Italiano</option><option value="es">Español</option></select></header>
-<h1 data-i="title"></h1>
-<p class="lead" data-i="lead"></p>
-<div class="cta"><a class="btn" data-i="cta1" href="docs/agent.html"></a><a class="btn alt" data-i="cta2" href="docs/self-hosting.html"></a></div>
+<header>
+ <a class="brand" href="./"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="6" width="7" height="20" rx="3.5" fill="#f5a524"/><rect x="18" y="10" width="7" height="16" rx="3.5" fill="#9d9cf6"/></svg>alongside</a>
+ <div class="nav"><a href="docs/self-hosting.html" data-i="nav_host"></a><a href="https://github.com/tcsenpai/alongside">GitHub</a>
+ <select id="lang" aria-label="Language"><option value="en">English</option><option value="it">Italiano</option><option value="es">Español</option></select></div>
+</header>
+
+<section class="hero">
+ <div>
+  <h1 data-i="title"></h1>
+  <p class="lead" data-i="lead"></p>
+  <div class="cta"><a class="btn p" data-i="cta1" href="docs/agent.html"></a><a class="btn s" data-i="cta2" href="docs/self-hosting.html"></a></div>
+ </div>
+ <div class="room" aria-hidden="true">
+  <div class="rh"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></svg></span>
+   <div><b>Breaking Bad S01E02</b><small><span class="live"></span><span data-i="here"></span></small></div></div>
+  <div class="msgs">
+   <div class="m"><span style="color:#9d9cf6">ana</span><i>30:40</i><p data-i="m1"></p></div>
+   <div class="m"><span style="color:#9d9cf6">marco</span><i>31:02</i><p><span data-i="m2" style="font-weight:400"></span> <span class="sp">Jesse</span></p></div>
+   <div class="m"><span style="color:#f5a524">you</span><i>31:10</i><p data-i="m3"></p></div>
+  </div>
+ </div>
+</section>
+
+<h2 data-i="how"></h2>
 <div class="steps">
- <div class="step"><b>1</b><p data-i="s1"></p></div>
- <div class="step"><b>2</b><p data-i="s2"></p></div>
- <div class="step"><b>3</b><p data-i="s3"></p></div>
+ <div class="card"><span class="n">1</span><h3 data-i="s1t"></h3><p data-i="s1"></p></div>
+ <div class="card"><span class="n">2</span><h3 data-i="s2t"></h3><p data-i="s2"></p></div>
+ <div class="card"><span class="n">3</span><h3 data-i="s3t"></h3><p data-i="s3"></p></div>
 </div>
-<h2 data-i="ph"></h2><p data-i="pp"></p>
-<footer data-i="foot"></footer>
+
+<h2 data-i="why"></h2>
+<div class="cards">
+ <div class="card"><h3 data-i="f1t"></h3><p data-i="f1"></p></div>
+ <div class="card"><h3 data-i="f2t"></h3><p data-i="f2"></p></div>
+ <div class="card"><h3 data-i="f3t"></h3><p data-i="f3"></p></div>
+</div>
+
+<footer><span data-i="foot"></span><span><a href="docs/privacy.html" data-i="priv"></a> · <a href="https://github.com/tcsenpai/alongside">GitHub</a> · MIT</span></footer>
 </main>
 <script>
 const T={
-en:{title:"Watch alone. Talk together.",lead:"A tiny desktop agent notices what you are watching or listening to, and puts you in a room with everyone else on the same thing. Opt-in, open source, self-hostable.",cta1:"Get the agent",cta2:"Host your own",s1:"Install the agent. Sharing is off until you switch it on.",s2:"Play a movie, an episode or a song as usual.",s3:"Open its room in your browser and chat. Spoilers stay hidden until clicked.",ph:"Privacy first",pp:"Only the title, artist and playback position of what you play are shared, only when you allow it, and you can stop at any moment. No account required.",foot:"Open source. Status: early MVP; Windows support is untested."},
-it:{title:"Guarda da solo. Parla insieme.",lead:"Un piccolo agent desktop capisce cosa stai guardando o ascoltando e ti mette in una stanza con tutti gli altri che hanno lo stesso titolo. Su consenso, open source, ospitabile da te.",cta1:"Scarica l'agent",cta2:"Ospita il tuo",s1:"Installa l'agent. La condivisione resta spenta finché non la attivi.",s2:"Riproduci un film, un episodio o un brano come al solito.",s3:"Apri la sua stanza nel browser e chatta. Gli spoiler restano nascosti finché non li clicchi.",ph:"Prima la privacy",pp:"Si condividono solo titolo, artista e posizione di ciò che riproduci, solo se lo permetti, e puoi smettere in qualsiasi momento. Nessun account richiesto.",foot:"Open source. Stato: MVP iniziale; il supporto Windows non è testato."},
-es:{title:"Mira solo. Habla en compañía.",lead:"Un pequeño agente de escritorio detecta lo que ves o escuchas y te pone en una sala con todos los que están con lo mismo. Opt-in, código abierto, autoalojable.",cta1:"Obtener el agente",cta2:"Aloja el tuyo",s1:"Instala el agente. Compartir está apagado hasta que lo actives.",s2:"Reproduce una película, un episodio o una canción como siempre.",s3:"Abre su sala en el navegador y charla. Los spoilers siguen ocultos hasta que los pulses.",ph:"La privacidad primero",pp:"Solo se comparten el título, el artista y la posición de lo que reproduces, solo si lo permites, y puedes parar cuando quieras. No hace falta cuenta.",foot:"Código abierto. Estado: MVP inicial; la compatibilidad con Windows no está probada."}};
+en:{nav_host:"Self-host",title:"Watch alone.<br><em>Talk together.</em>",lead:"A tiny desktop agent notices what you are watching or listening to and puts you in a room with everyone else on the same thing. Opt-in, open source, self-hostable.",cta1:"Get the agent",cta2:"Host your own",here:"2 here",m1:"That RV scene never gets old",m2:"Wait until you see what",m3:"Not spoiling it. Welcome to the club.",how:"How it works",s1t:"Install the agent",s1:"A small tray app. Sharing stays off until you turn it on.",s2t:"Play something",s2:"A movie, an episode, a song, a podcast. Whatever your system shows as Now Playing.",s3t:"Join the room",s3:"Open it in your browser and talk. Spoilers stay hidden until clicked.",why:"Built to be trusted",f1t:"You decide",f1:"Off by default. Only title, artist and playback position are shared, and you can stop at any moment.",f2t:"No account",f2:"Pick a nickname and go. Nothing else is asked.",f3t:"Yours to host",f3:"One docker compose command runs your own instance. Any agent can connect to any server.",priv:"Privacy",foot:"Open source. Early MVP: macOS and Linux tested, Windows not yet."},
+it:{nav_host:"Self-host",title:"Guarda da solo.<br><em>Parla insieme.</em>",lead:"Un piccolo agent desktop capisce cosa stai guardando o ascoltando e ti mette in una stanza con tutti gli altri sullo stesso titolo. Su consenso, open source, ospitabile da te.",cta1:"Scarica l'agent",cta2:"Ospita il tuo",here:"2 presenti",m1:"Quella scena del camper non stanca mai",m2:"Aspetta di vedere cosa fa",m3:"Non spoilero. Benvenuto nel club.",how:"Come funziona",s1t:"Installa l'agent",s1:"Una piccola app nella tray. La condivisione resta spenta finché non la attivi.",s2t:"Riproduci qualcosa",s2:"Un film, un episodio, un brano, un podcast. Qualunque cosa il sistema mostri come In riproduzione.",s3t:"Entra nella stanza",s3:"Aprila nel browser e chatta. Gli spoiler restano nascosti finché non li clicchi.",why:"Fatto per essere affidabile",f1t:"Decidi tu",f1:"Spento di default. Si condividono solo titolo, artista e posizione, e puoi smettere quando vuoi.",f2t:"Nessun account",f2:"Scegli un nickname e vai. Non chiediamo altro.",f3t:"Ospitalo tu",f3:"Un comando docker compose avvia la tua istanza. Ogni agent può collegarsi a qualunque server.",priv:"Privacy",foot:"Open source. MVP iniziale: macOS e Linux testati, Windows non ancora."},
+es:{nav_host:"Autoaloja",title:"Mira solo.<br><em>Habla en compañía.</em>",lead:"Un pequeño agente de escritorio detecta lo que ves o escuchas y te pone en una sala con todos los que están con lo mismo. Opt-in, código abierto, autoalojable.",cta1:"Obtener el agente",cta2:"Aloja el tuyo",here:"2 presentes",m1:"Esa escena de la caravana nunca cansa",m2:"Espera a ver lo que hace",m3:"No hago spoiler. Bienvenido al club.",how:"Cómo funciona",s1t:"Instala el agente",s1:"Una pequeña app en la bandeja. Compartir está apagado hasta que lo actives.",s2t:"Reproduce algo",s2:"Una película, un episodio, una canción, un podcast. Lo que tu sistema muestre como Reproduciendo.",s3t:"Entra en la sala",s3:"Ábrela en el navegador y charla. Los spoilers siguen ocultos hasta que los pulses.",why:"Hecho para confiar",f1t:"Tú decides",f1:"Apagado por defecto. Solo se comparten título, artista y posición, y puedes parar cuando quieras.",f2t:"Sin cuenta",f2:"Elige un apodo y listo. No pedimos nada más.",f3t:"Aloja el tuyo",f3:"Un comando docker compose levanta tu instancia. Cualquier agente puede conectarse a cualquier servidor.",priv:"Privacidad",foot:"Código abierto. MVP inicial: macOS y Linux probados, Windows aún no."}};
 const sel=document.getElementById("lang");
-function set(l){document.documentElement.lang=l;localStorage.setItem("cc.lang",l);sel.value=l;document.querySelectorAll("[data-i]").forEach(e=>e.textContent=T[l][e.dataset.i]);}
-const g=(navigator.language||"en").slice(0,2);set(localStorage.getItem("cc.lang")||(T[g]?g:"en"));
+function set(l){document.documentElement.lang=l;localStorage.setItem("al.lang",l);sel.value=l;document.querySelectorAll("[data-i]").forEach(e=>{const v=T[l][e.dataset.i];e.dataset.i==="title"?e.innerHTML=v:e.textContent=v});}
+const g=(navigator.language||"en").slice(0,2);set(localStorage.getItem("al.lang")||(T[g]?g:"en"));
 sel.onchange=()=>set(sel.value);
 </script></body></html>
