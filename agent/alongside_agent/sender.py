@@ -13,6 +13,7 @@ from .privacy import payload, should_share
 
 log = logging.getLogger("alongside.sender")
 HEARTBEAT = 30.0   # server forgets a user after 90s without events
+MIN_GAP = 10.0     # a player that reports its position every second must not eat the server limit of 6 posts a minute
 STOP_TRIES, STOP_BACKOFF = 3, 0.5
 
 
@@ -37,7 +38,7 @@ def request_stop(loop: asyncio.AbstractEventLoop, stop: asyncio.Event, done: thr
 
 
 async def run(source: NowPlayingSource, cfg: Config, client: httpx.AsyncClient | None = None,
-              heartbeat: float = HEARTBEAT, wake: asyncio.Event | None = None, stop: asyncio.Event | None = None) -> None:
+              heartbeat: float = HEARTBEAT, wake: asyncio.Event | None = None, stop: asyncio.Event | None = None, min_gap: float = MIN_GAP) -> None:
     """`wake` lets the UI force a re-evaluation right now (e.g. sharing toggled in the tray); `stop` ends the run cleanly."""
     check_server_url(str(client.base_url) if client else cfg.server_url, cfg.allow_insecure)
     own = client is None
@@ -47,6 +48,12 @@ async def run(source: NowPlayingSource, cfg: Config, client: httpx.AsyncClient |
     seen_at = 0.0                            # monotonic time `last` was observed
     last_posted: NowPlayingEvent | None = None   # last event we actually sent: the only source of a stop payload
     posted_live = False
+    posted_key: tuple | None = None   # identity (title, app, state...) of the last event the server accepted
+    posted_at = float('-inf')         # monotonic time of the last attempt
+    dirty = False                     # a same-track event was skipped: send the freshest one once min_gap has passed
+
+    def key(e: NowPlayingEvent) -> tuple:
+        return (e.title, e.artist, e.album, e.source_app, e.kind, e.state)
 
     def current() -> NowPlayingEvent:
         """`last` as of now: position keeps moving only while playing, ts is always fresh."""
@@ -59,7 +66,8 @@ async def run(source: NowPlayingSource, cfg: Config, client: httpx.AsyncClient |
         return dataclasses.replace(last, position_sec=pos, ts=now_ms())
 
     async def post(ev: NowPlayingEvent) -> bool:
-        nonlocal posted_live, last_posted
+        nonlocal posted_live, last_posted, posted_key, posted_at, dirty
+        posted_at, dirty = time.monotonic(), False
         if ev.state != "stopped":
             last_posted = ev
         try:
@@ -69,6 +77,7 @@ async def run(source: NowPlayingSource, cfg: Config, client: httpx.AsyncClient |
                 cfg.set_token(base, "")
             r.raise_for_status()
             posted_live = ev.state != "stopped"
+            posted_key = key(ev)
             return True
         except (httpx.HTTPError, OSError) as e:
             log.warning("send failed: %s", e)
@@ -92,7 +101,9 @@ async def run(source: NowPlayingSource, cfg: Config, client: httpx.AsyncClient |
                 wk = asyncio.ensure_future(wake.wait())
             if stop and sk is None:
                 sk = asyncio.ensure_future(stop.wait())
-            done, _ = await asyncio.wait({nxt, *(f for f in (wk, sk) if f)}, timeout=heartbeat, return_when=asyncio.FIRST_COMPLETED)
+            due = posted_at + (min_gap if dirty else heartbeat)   # measured from the last post, so a steady stream of events cannot starve the heartbeat
+            done, _ = await asyncio.wait({nxt, *(f for f in (wk, sk) if f)}, timeout=max(0.0, due - time.monotonic()) if posted_at != float('-inf') else heartbeat,
+                                         return_when=asyncio.FIRST_COMPLETED)
             if sk in done:
                 break
             if nxt not in done:                    # heartbeat tick or UI wake: re-evaluate the last known event
@@ -110,7 +121,10 @@ async def run(source: NowPlayingSource, cfg: Config, client: httpx.AsyncClient |
             nxt = asyncio.ensure_future(it.__anext__())
             last, seen_at = ev, time.monotonic()
             if should_share(cfg, ev):
-                await post(current())
+                if key(ev) != posted_key or time.monotonic() - posted_at >= min_gap:   # new track/state now; same track only every min_gap
+                    await post(current())
+                else:
+                    dirty = True
             elif posted_live:                      # sharing paused or app denied: disappear from the room
                 await leave()
     finally:

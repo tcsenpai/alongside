@@ -293,3 +293,31 @@ async def test_shutdown_leaves_and_cleans_source_before_loop_stops():
     t.join(3)
     assert closed.is_set() and [p["state"] for p in nowplaying(rec)] == ["playing", "stopped"]
     loop.close()
+
+
+async def test_position_ticks_of_the_same_track_are_throttled_but_changes_and_the_last_tick_still_go_out():
+    rec = Recorder()
+    script = [ev("A", position_sec=float(i)) for i in range(30)]       # a browser reporting its position every tick
+    script += [ev("A", state="paused", position_sec=30.0), ev("B", position_sec=0.0)]   # a state change and a track change
+    await run(FakeSource(script, delay=0.002), cfg(), client(rec), min_gap=0.05, heartbeat=5)
+    posts = nowplaying(rec)
+    titles_states = [(p["title"], p["state"]) for p in posts]
+    assert titles_states[0] == ("A", "playing")
+    assert ("A", "paused") in titles_states and ("B", "playing") in titles_states        # identity changes are never delayed
+    assert len([p for p in posts if p["state"] == "playing" and p["title"] == "A"]) < 10   # 30 ticks collapse (an unthrottled run posts all 30)
+    assert titles_states.index(("A", "paused")) < titles_states.index(("B", "playing"))
+    assert posts[-1]["state"] == "stopped"
+
+
+async def test_a_skipped_tick_is_sent_after_min_gap_even_if_the_player_goes_quiet():
+    rec = Recorder()
+
+    async def script():
+        yield ev("A", position_sec=1.0)
+        yield ev("A", position_sec=2.0)          # inside min_gap: skipped, but must not be lost
+        await asyncio.sleep(0.3)                 # player goes silent; the heartbeat is far away, min_gap is not
+    class S:
+        def events(self): return script()
+    await run(S(), cfg(), client(rec), min_gap=0.1, heartbeat=30)
+    live = [p["position_sec"] for p in nowplaying(rec) if p["state"] == "playing"]
+    assert abs(live[0] - 1.0) < 0.05 and live[1] >= 2.0 and len(live) == 2   # position keeps advancing while playing
