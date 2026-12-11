@@ -64,7 +64,8 @@ def test_save_is_atomic_and_private_from_creation(tmp_path, monkeypatch):
         Config(tokens={"http://localhost": "secret"}).save(p)
     finally:
         os.umask(old)
-    assert seen["mode"] == 0o600 and stat.S_IMODE(p.stat().st_mode) == 0o600
+    if sys.platform != "win32":                          # Windows has no POSIX mode bits; ACLs apply instead
+        assert seen["mode"] == 0o600 and stat.S_IMODE(p.stat().st_mode) == 0o600
     assert not list(p.parent.glob("*.tmp")) and json.loads(p.read_text())["tokens"] == {"http://localhost": "secret"}
 
 
