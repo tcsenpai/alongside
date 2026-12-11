@@ -1,9 +1,52 @@
 {
-  "app": { "name": "CommonCinema", "tagline": "Guarda da solo. Parla insieme." },
-  "nickname": { "title": "Scegli un nickname", "hint": "Nessun account necessario. Solo un nome che gli altri vedranno.", "placeholder": "Il tuo nickname", "join": "Entra", "change": "Cambia" },
-  "lobby": { "title": "In corso adesso", "empty": "Nessuno sta condividendo in questo momento.", "emptyHint": "Installa l'agent desktop e avvia qualcosa: la tua stanza compare qui da sola.", "watching_one": "{{count}} persona qui", "watching_other": "{{count}} persone qui", "search": "Cerca una stanza" },
-  "room": { "empty": "Ancora nessun messaggio. Di' qualcosa.", "placeholder": "Scrivi un messaggio", "send": "Invia", "spoiler": "Spoiler", "spoilerReveal": "Spoiler: tocca per mostrare", "back": "Indietro", "notFound": "Questa stanza non esiste (ancora).", "offline": "Riconnessione…" },
-  "errors": { "rate_limited": "Vai un po' più piano.", "invalid_text": "I messaggi devono avere da 1 a 500 caratteri." },
-  "kind": { "video": "Video", "music": "Musica", "podcast": "Podcast", "unknown": "Altro" },
-  "language": { "label": "Lingua" }
+  "app": {
+    "name": "CommonCinema",
+    "tagline": "Guarda da solo. Parla insieme."
+  },
+  "nickname": {
+    "title": "Scegli un nickname",
+    "hint": "Nessun account necessario. Solo un nome che gli altri vedranno.",
+    "placeholder": "Il tuo nickname",
+    "join": "Entra",
+    "change": "Cambia"
+  },
+  "lobby": {
+    "title": "In corso adesso",
+    "empty": "Nessuno sta condividendo in questo momento.",
+    "emptyHint": "Installa l'agent desktop e avvia qualcosa: la tua stanza compare qui da sola.",
+    "watching_one": "{{count}} persona qui",
+    "watching_other": "{{count}} persone qui",
+    "search": "Cerca una stanza"
+  },
+  "room": {
+    "empty": "Ancora nessun messaggio. Di' qualcosa.",
+    "placeholder": "Scrivi un messaggio",
+    "send": "Invia",
+    "spoiler": "Spoiler",
+    "spoilerReveal": "Spoiler: tocca per mostrare",
+    "back": "Indietro",
+    "notFound": "Questa stanza non esiste (ancora).",
+    "offline": "Riconnessione…"
+  },
+  "errors": {
+    "rate_limited": "Vai un po' più piano.",
+    "invalid_text": "I messaggi devono avere da 1 a 500 caratteri."
+  },
+  "kind": {
+    "video": "Video",
+    "music": "Musica",
+    "podcast": "Podcast",
+    "unknown": "Altro"
+  },
+  "language": {
+    "label": "Lingua"
+  },
+  "agent": {
+    "share": "Condividi cosa riproduco",
+    "open": "Apri CommonCinema",
+    "quit": "Esci",
+    "on": "Condivisione attiva",
+    "off": "Condivisione disattivata",
+    "consent": "Condivisione attiva: titolo e artista di ciò che riproduci vengono inviati a {{server}}. Puoi disattivarla in qualsiasi momento da questo menu."
+  }
 }

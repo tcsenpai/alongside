@@ -116,3 +116,12 @@ def test_detect_dispatch_by_platform(monkeypatch):
         detect("darwin")          # constructed, but paths not configured
     with pytest.raises(RuntimeError, match="unsupported"):
         detect("plan9")
+
+
+def test_agent_strings_cover_all_languages_and_substitute():
+    from commoncinema_agent import i18n
+    for code in ("en", "it", "es"):
+        s = i18n.load(code)
+        assert {"share", "open", "quit", "on", "off", "consent"} <= s.keys()
+        assert "https://x.test" in i18n.t(s, "consent", server="https://x.test") and "{{" not in i18n.t(s, "consent", server="u")
+    assert i18n.lang() in ("en", "it", "es")

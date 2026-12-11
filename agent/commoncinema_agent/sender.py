@@ -23,7 +23,8 @@ async def ensure_session(cfg: Config, client: httpx.AsyncClient) -> None:
 
 
 async def run(source: NowPlayingSource, cfg: Config, client: httpx.AsyncClient | None = None,
-              heartbeat: float = HEARTBEAT) -> None:
+              heartbeat: float = HEARTBEAT, wake: asyncio.Event | None = None) -> None:
+    """`wake` lets the UI force a re-evaluation right now (e.g. sharing toggled in the tray)."""
     own = client is None
     client = client or httpx.AsyncClient(base_url=cfg.server_url, timeout=10)
     last: NowPlayingEvent | None = None
@@ -49,10 +50,15 @@ async def run(source: NowPlayingSource, cfg: Config, client: httpx.AsyncClient |
 
     it = source.events().__aiter__()
     nxt = asyncio.ensure_future(it.__anext__())
+    wk: asyncio.Future | None = None
     try:
         while True:
-            done, _ = await asyncio.wait({nxt}, timeout=heartbeat)
-            if not done:                           # heartbeat tick: refresh presence
+            if wake and (wk is None or wk.done()):
+                wk = asyncio.ensure_future(wake.wait())
+            done, _ = await asyncio.wait({nxt, *([wk] if wk else [])}, timeout=heartbeat, return_when=asyncio.FIRST_COMPLETED)
+            if nxt not in done:                    # heartbeat tick or UI wake: re-evaluate the last known event
+                if wake:
+                    wake.clear()                   # clear BEFORE reading cfg so a toggle during this pass is not lost
                 if last and should_share(cfg, last):
                     await post(last)
                 elif posted_live:
@@ -70,6 +76,8 @@ async def run(source: NowPlayingSource, cfg: Config, client: httpx.AsyncClient |
                 await leave()
     finally:
         nxt.cancel()
+        if wk:
+            wk.cancel()
         await leave()
         if own:
             await client.aclose()

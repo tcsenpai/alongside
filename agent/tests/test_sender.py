@@ -86,3 +86,26 @@ async def test_creates_session_when_no_token_and_survives_server_errors(tmp_path
     c = Config(consented=True, sharing=True, nickname="ana")
     await run(FakeSource([ev("A")]), c, client(rec))      # must not raise
     assert c.token == "newtok" and rec.calls[0][0] == "/api/session"
+
+
+async def test_wake_applies_tray_toggle_immediately(tmp_path, monkeypatch):
+    import asyncio
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path)); monkeypatch.setattr("sys.platform", "linux")
+    rec, c, wake, gate = Recorder(), cfg(), asyncio.Event(), asyncio.Event()
+
+    async def script():
+        yield ev("A")
+        await gate.wait()            # keeps the stream open, no new events and no heartbeat soon
+    class S:
+        def events(self): return script()
+
+    async def user():
+        await asyncio.sleep(0.2)
+        c.sharing = False; wake.set()            # pause from the tray
+        await asyncio.sleep(0.2)
+        c.sharing = True; wake.set()             # resume
+        await asyncio.sleep(0.2)
+        gate.set()
+    await asyncio.gather(run(S(), c, client(rec), heartbeat=60, wake=wake), user())
+    states = [p[2]["state"] for p in rec.calls if p[0] == "/api/nowplaying"]
+    assert states[:3] == ["playing", "stopped", "playing"]       # left on pause, came back on resume, long before any heartbeat
