@@ -97,6 +97,7 @@ def test_chat_roundtrip_persisted_with_position(client):
     key = client.post("/api/nowplaying", json=EV, headers=h1).json()["room"]["key"]
     with client.websocket_connect(f"/ws/rooms/{key}") as w1, client.websocket_connect(f"/ws/rooms/{key}") as w2:
         w1.send_json({"token": t1}); w2.send_json({"token": t2})
+        assert w1.receive_json()["type"] == "ready" and w2.receive_json()["type"] == "ready"
         w1.send_json({"text": "wow", "spoiler": True})
         m1, m2 = w1.receive_json(), w2.receive_json()
     assert m1 == m2 and m1["type"] == "message" and m1["user"] == "a" and m1["spoiler"] is True
@@ -131,7 +132,7 @@ def test_ws_text_and_rate_limit_boundaries(client):
     h, t = login(client)
     key = client.post("/api/nowplaying", json=EV, headers=h).json()["room"]["key"]
     with client.websocket_connect(f"/ws/rooms/{key}") as w:
-        w.send_json({"token": t})
+        w.send_json({"token": t}); assert w.receive_json()["type"] == "ready"
         w.send_json({"text": "   "}); assert w.receive_json()["code"] == "invalid_text"
         w.send_json({"text": "x" * (appmod.MAX_TEXT + 1)}); assert w.receive_json()["code"] == "invalid_text"
         w.send_json({"text": "x" * appmod.MAX_TEXT}); assert w.receive_json()["type"] == "message"   # exact max ok
@@ -227,7 +228,7 @@ def _room(client, nick="a"):
 def test_ws_malformed_frames_get_an_error_and_count_against_the_limit(client):
     key, t = _room(client)
     with client.websocket_connect(f"/ws/rooms/{key}") as w:
-        w.send_json({"token": t})
+        w.send_json({"token": t}); assert w.receive_json()["type"] == "ready"
         w.send_text("not json"); assert w.receive_json()["code"] == "invalid_text"
         w.send_json([1, 2]); assert w.receive_json()["code"] == "invalid_text"
         w.send_bytes(b"\x00\x01"); assert w.receive_json()["code"] == "invalid_text"
@@ -240,7 +241,7 @@ def test_ws_max_three_sockets_per_user(client):
     key, t = _room(client)
     def up(stack):
         w = stack.enter_context(client.websocket_connect(f"/ws/rooms/{key}"))
-        w.send_json({"token": t}); w.send_json({"text": "x"}); w.receive_json()   # echo proves it is registered
+        w.send_json({"token": t}); assert w.receive_json()["type"] == "ready"
         return w
     from contextlib import ExitStack
     with ExitStack() as st:
@@ -265,6 +266,7 @@ def test_ws_slow_peer_is_dropped_without_blocking_others(client, monkeypatch):
     key, t1 = _room(client, "a"); t2 = login(client, "b")[1]
     with client.websocket_connect(f"/ws/rooms/{key}", headers={"x-slow": "1"}) as slow, client.websocket_connect(f"/ws/rooms/{key}") as fast:
         slow.send_json({"token": t2}); fast.send_json({"token": t1})
+        assert slow.receive_json()["type"] == "ready" and fast.receive_json()["type"] == "ready"
         time.sleep(0.2)
         t0 = time.monotonic()
         fast.send_json({"text": "hi"}); assert fast.receive_json()["type"] == "message"

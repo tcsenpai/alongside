@@ -191,6 +191,7 @@ def create_app(db: DB | None = None, clock=time.monotonic, matcher: Matcher | No
             await ws.close(code=4429)
             return
         sockets[key][ws] = row["id"]
+        await ws.send_json({"type": "ready"})   # lets a client (and the tests) know it is registered before it sends or expects broadcasts
 
         async def deliver(peer: WebSocket, payload: dict):
             try:
